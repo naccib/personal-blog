@@ -10,12 +10,16 @@
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "db:local": "wrangler d1 execute DB --local --file=migrations/0001_init.sql",
     "db:seed": "node scripts/seed.mjs | wrangler d1 execute DB --local --file=/dev/stdin",
-    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
+    "prebuild": "node scripts/copy-monaco.mjs",
+    "monaco": "node scripts/copy-monaco.mjs"
   },
   "dependencies": {
     "@mdx-js/mdx": "^3.1.0",
+    "@monaco-editor/react": "^4.7.0",
     "@opennextjs/cloudflare": "^1.0.0-beta.3",
     "jose": "^5.9.6",
+    "monaco-editor": "^0.52.2",
     "next": "15.1.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

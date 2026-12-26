@@ -37,12 +37,14 @@ Database `personal-blog` (id in `wrangler.toml`). Tables: `posts`, `revisions` (
 
 Cloudflare Access protects `galmeida.uk/studio` (the owner's email) and `galmeida.uk/api` (owner's email + a service token for agents). The Worker verifies `Cf-Access-Jwt-Assertion` against the Access team JWKS and the two app AUD tags listed in `POLICY_AUD` (`TEAM_DOMAIN`, `POLICY_AUD` are plain vars in `wrangler.toml`).
 
-Studio behaviour:
+Studio behaviour (a writing room built around Monaco):
 
-- Left: MDX source. Right: preview compiled in the browser with the same compiler/components as publishing.
-- Select text in the preview → comment; threads are anchored by quote + context and highlighted.
-- Editing and "Save revision" inserts an immutable revision. "Diff" shows a word diff against any earlier revision; "Load" restores one into the editor.
-- "Publish" stores the preview HTML on the revision and points the post at it. No rebuild.
+- The MDX source is the main surface: Monaco with a warm "paper" theme, Markdown highlighting, word wrap, find/replace.
+- Select text in the editor → a floating **Comment** button (or ⌘⇧M / right-click → *Add comment on selection*); threads are anchored by quote + context, tinted in the editor with a margin dot, and listed in the sidebar. Clicking a thread's quote is one click away via **Show**.
+- **Preview** toggles a right-hand pane compiled in the browser with the same MDX pipeline as publishing; text selected there can be commented on too.
+- **Save** (⌘S) inserts an immutable revision; the **History** tab lists revisions with *Diff to editor* (word diff) and *Load*. **Publish** saves first if needed, compiles to HTML and points the post at it. No rebuild.
+- Status bar: word count, cursor position, saved state, revision id, published state.
+- Monaco is self-hosted from `public/monaco/vs` (pruned to editor + Markdown grammar, copied by `scripts/copy-monaco.mjs` on prebuild).
 
 Agent API (send `CF-Access-Client-Id` / `CF-Access-Client-Secret` headers):
 

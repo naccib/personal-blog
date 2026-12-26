@@ -1,9 +1,17 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentType } from 'react'
+import Editor, { loader as monacoLoader, type OnMount } from '@monaco-editor/react'
 import rehypeHighlight from 'rehype-highlight'
+import { flushSync } from 'react-dom'
+import { createRoot } from 'react-dom/client'
 import { mdxComponents } from '@/components/mdx-content'
+
+monacoLoader.config({ paths: { vs: '/monaco/vs' } })
+
+type MonacoEditor = Parameters<OnMount>[0]
+type Monaco = Parameters<OnMount>[1]
 
 type Rev = {
   id: string
@@ -35,17 +43,14 @@ type Data = {
   revisions: Rev[]
   threads: Thread[]
 }
-
-type Sel = { quote: string; prefix: string; suffix: string; x: number; y: number }
+type Pending = { quote: string; prefix: string; suffix: string }
 
 function tokenDiff(a: string, b: string) {
   const A = a.split(/\s+/).filter(Boolean)
   const B = b.split(/\s+/).filter(Boolean)
   const n = A.length
   const m = B.length
-  if (n * m > 20_000_000) {
-    return [{ t: 'del', s: A.join(' ') }, { t: 'ins', s: B.join(' ') }]
-  }
+  if (n * m > 20_000_000) return [{ t: 'del', s: A.join(' ') }, { t: 'ins', s: B.join(' ') }]
   const w = m + 1
   const dp = new Uint16Array((n + 1) * w)
   for (let i = n - 1; i >= 0; i--) {
@@ -61,47 +66,95 @@ function tokenDiff(a: string, b: string) {
       ops.push({ t: 'same', s: A[i] })
       i++
       j++
-    } else if (dp[(i + 1) * w + j] >= dp[i * w + j + 1]) {
-      ops.push({ t: 'del', s: A[i++] })
-    } else {
-      ops.push({ t: 'ins', s: B[j++] })
-    }
+    } else if (dp[(i + 1) * w + j] >= dp[i * w + j + 1]) ops.push({ t: 'del', s: A[i++] })
+    else ops.push({ t: 'ins', s: B[j++] })
   }
   while (i < n) ops.push({ t: 'del', s: A[i++] })
   while (j < m) ops.push({ t: 'ins', s: B[j++] })
   return ops
 }
 
-function textOffset(root: HTMLElement, node: Node, offset: number) {
-  const r = document.createRange()
-  r.selectNodeContents(root)
-  r.setEnd(node, offset)
-  return r.toString().length
+async function compileToHtml(src: string) {
+  const [{ evaluate }, runtime] = await Promise.all([import('@mdx-js/mdx'), import('react/jsx-runtime')])
+  const mod = await evaluate(src, { ...runtime, rehypePlugins: [rehypeHighlight] })
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  flushSync(() => root.render(React.createElement(mod.default, { components: mdxComponents })))
+  const html = host.innerHTML
+  root.unmount()
+  return html
 }
 
-function rangeForQuote(root: HTMLElement, quote: string): Range | null {
-  const text = root.textContent || ''
-  const i = text.indexOf(quote)
-  if (i < 0) return null
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  let pos = 0
-  let start: { node: Node; off: number } | null = null
-  let end: { node: Node; off: number } | null = null
-  let node: Node | null
-  while ((node = walker.nextNode())) {
-    const len = node.textContent?.length || 0
-    if (!start && pos + len > i) start = { node, off: i - pos }
-    if (start && pos + len >= i + quote.length) {
-      end = { node, off: i + quote.length - pos }
-      break
-    }
-    pos += len
-  }
-  if (!start || !end) return null
-  const r = document.createRange()
-  r.setStart(start.node, start.off)
-  r.setEnd(end.node, end.off)
-  return r
+const PAPER_THEME = {
+  base: 'vs',
+  inherit: true,
+  rules: [
+    { token: '', foreground: '221f1b' },
+    { token: 'keyword', foreground: 'a8502a', fontStyle: 'bold' },
+    { token: 'strong', foreground: '221f1b', fontStyle: 'bold' },
+    { token: 'emphasis', foreground: '221f1b', fontStyle: 'italic' },
+    { token: 'string', foreground: '3f5f45' },
+    { token: 'type', foreground: '3f5f45' },
+    { token: 'variable', foreground: 'a8502a' },
+    { token: 'comment', foreground: '8a7f70', fontStyle: 'italic' },
+    { token: 'delimiter', foreground: '8a7f70' },
+    { token: 'tag', foreground: 'a8502a' },
+    { token: 'attribute.name', foreground: '6d6459' },
+    { token: 'attribute.value', foreground: '3f5f45' },
+  ],
+  colors: {
+    'editor.background': '#fbf9f3',
+    'editor.foreground': '#221f1b',
+    'editor.lineHighlightBackground': '#f6f1e6',
+    'editor.lineHighlightBorder': '#00000000',
+    'editor.selectionBackground': '#eed4c3',
+    'editor.inactiveSelectionBackground': '#f3e4d8',
+    'editor.selectionHighlightBackground': '#00000000',
+    'editorLineNumber.foreground': '#c0b5a2',
+    'editorLineNumber.activeForeground': '#6d6459',
+    'editorCursor.foreground': '#a8502a',
+    'editorGutter.background': '#fbf9f3',
+    'editorWidget.background': '#fffdf8',
+    'editorWidget.border': '#ddd5c6',
+    'editorSuggestWidget.background': '#fffdf8',
+    'editorSuggestWidget.selectedBackground': '#f4efe3',
+    'editorHoverWidget.background': '#fffdf8',
+    'editorHoverWidget.border': '#ddd5c6',
+    'scrollbarSlider.background': '#ddd5c699',
+    'scrollbarSlider.hoverBackground': '#cfc3ad',
+    'scrollbarSlider.activeBackground': '#bfb29a',
+    'editorOverviewRuler.border': '#00000000',
+    'editorIndentGuide.background1': '#00000000',
+    'editorWhitespace.foreground': '#00000000',
+  },
+}
+
+const EDITOR_OPTIONS: NonNullable<React.ComponentProps<typeof Editor>['options']> = {
+  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+  fontSize: 14.5,
+  lineHeight: 24,
+  wordWrap: 'on',
+  wrappingIndent: 'same',
+  minimap: { enabled: false },
+  scrollBeyondLastLine: false,
+  smoothScrolling: true,
+  renderLineHighlight: 'all',
+  cursorBlinking: 'smooth',
+  cursorSmoothCaretAnimation: 'on',
+  padding: { top: 16, bottom: 32 },
+  glyphMargin: true,
+  lineNumbersMinChars: 3,
+  lineDecorationsWidth: 12,
+  overviewRulerLanes: 0,
+  hideCursorInOverviewRuler: true,
+  occurrencesHighlight: 'off',
+  selectionHighlight: false,
+  stickyScroll: { enabled: false },
+  automaticLayout: true,
+  placeholder: 'Write the post in MDX…',
+  links: false,
+  tabSize: 2,
+  scrollbar: { verticalScrollbarSize: 8, horizontalScrollbarSize: 8, useShadows: false },
 }
 
 export function Studio({ slug, initial }: { slug: string; initial: Data }) {
@@ -112,29 +165,41 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
   const [date, setDate] = useState(initial.revision?.date || '')
   const [content, setContent] = useState(initial.revision?.content || '')
   const [message, setMessage] = useState('')
+  const [dirty, setDirty] = useState(false)
+  const [previewOn, setPreviewOn] = useState(false)
   const [Comp, setComp] = useState<ComponentType<{ components?: typeof mdxComponents }> | null>(null)
   const [compileError, setCompileError] = useState('')
-  const [compiledFor, setCompiledFor] = useState('')
-  const [dirty, setDirty] = useState(false)
+  const [tab, setTab] = useState<'comments' | 'history'>('comments')
+  const [pending, setPending] = useState<Pending | null>(null)
+  const [commentBody, setCommentBody] = useState('')
+  const [bubble, setBubble] = useState<{ top: number; left: number } | null>(null)
+  const [cursor, setCursor] = useState({ line: 1, col: 1 })
   const [busy, setBusy] = useState('')
   const [notice, setNotice] = useState('')
-  const [sel, setSel] = useState<Sel | null>(null)
-  const [commentBody, setCommentBody] = useState('')
   const [diffRev, setDiffRev] = useState<string | null>(null)
   const [reply, setReply] = useState<Record<string, string>>({})
   const previewRef = useRef<HTMLDivElement>(null)
-  const popRef = useRef<HTMLDivElement>(null)
+  const editorRef = useRef<MonacoEditor | null>(null)
+  const monacoRef = useRef<Monaco | null>(null)
+  const decoRef = useRef<{ clear(): void; set(d: unknown[]): void } | null>(null)
+  const saveRef = useRef<() => void>(() => {})
+  const commentRef = useRef<() => void>(() => {})
+  const threadsRef = useRef<Thread[]>(initial.threads)
+  threadsRef.current = data.threads
+
+  const words = useMemo(() => (content.trim() ? content.trim().split(/\s+/).length : 0), [content])
 
   const refresh = useCallback(async () => {
     const r = await fetch(`/api/posts/${slug}`, { cache: 'no-store' })
-    if (!r.ok) return
+    if (!r.ok) return null
     const d: Data = await r.json()
     setData(d)
     return d
   }, [slug])
 
-  // compile preview (debounced)
+  // ---------- preview compile (only when preview is on) ----------
   useEffect(() => {
+    if (!previewOn) return
     let cancelled = false
     const t = setTimeout(async () => {
       try {
@@ -142,90 +207,132 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
         const mod = await evaluate(content, { ...runtime, rehypePlugins: [rehypeHighlight] })
         if (cancelled) return
         setComp(() => mod.default)
-        setCompiledFor(content)
         setCompileError('')
       } catch (e) {
-        if (cancelled) return
-        setCompileError(e instanceof Error ? e.message : String(e))
+        if (!cancelled) setCompileError(e instanceof Error ? e.message : String(e))
       }
-    }, 500)
+    }, 450)
     return () => {
       cancelled = true
       clearTimeout(t)
     }
-  }, [content])
+  }, [content, previewOn])
 
-  // highlight open threads via CSS Custom Highlight API (no DOM mutation)
-  useEffect(() => {
-    if (!Comp || !previewRef.current) return
-    const root = previewRef.current
-    // wait a tick for the compiled tree to commit
-    const id = requestAnimationFrame(() => {
-      const css = (window as unknown as { CSS?: { highlights?: Map<string, unknown> } }).CSS
-      if (!css || !css.highlights) return
-      const HC = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight
-      if (!HC) return
-      const ranges: Range[] = []
-      for (const t of data.threads) {
-        if (t.status === 'resolved') continue
-        const r = rangeForQuote(root, t.quote)
-        if (r) ranges.push(r)
-      }
-      css.highlights.set('threads', ranges.length ? new HC(...ranges) : new HC())
-    })
-    return () => cancelAnimationFrame(id)
-  }, [Comp, data.threads])
-
-  // re-anchor status check: quote no longer present -> stale (display only, not persisted)
-  const quoteMissing = useMemo(() => {
-    const text = previewRef.current?.textContent || ''
-    const missing = new Set<string>()
-    if (!text) return missing
-    for (const t of data.threads) if (!text.includes(t.quote)) missing.add(t.id)
-    return missing
-  }, [Comp, data.threads])
-
-  function onMouseUp() {
-    const s = window.getSelection()
-    const root = previewRef.current
-    if (!s || s.isCollapsed || !root) {
-      return
+  // ---------- comment decorations ----------
+  const applyDecorations = useCallback(() => {
+    const editor = editorRef.current
+    const monaco = monacoRef.current
+    if (!editor || !monaco) return
+    const model = editor.getModel()
+    if (!model) return
+    if (!decoRef.current) decoRef.current = editor.createDecorationsCollection([]) as never
+    const text = model.getValue()
+    const decos: unknown[] = []
+    for (const t of threadsRef.current) {
+      if (t.status === 'resolved') continue
+      const idx = text.indexOf(t.quote)
+      if (idx < 0) continue
+      const start = model.getPositionAt(idx)
+      const end = model.getPositionAt(idx + t.quote.length)
+      const hover = (t.messages || []).map((m) => `**${m.author}** — ${m.body}`).join('\n\n')
+      decos.push({
+        range: new monaco.Range(start.lineNumber, start.column, end.lineNumber, end.column),
+        options: {
+          inlineClassName: 'cm-range',
+          glyphMarginClassName: 'cm-glyph',
+          hoverMessage: { value: hover || t.quote },
+          stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
+          zIndex: 0,
+        },
+      })
     }
-    const range = s.getRangeAt(0)
-    if (!root.contains(range.commonAncestorContainer)) return
-    const quote = s.toString().trim()
-    if (!quote || quote.length > 400) return
-    const all = root.textContent || ''
-    const start = textOffset(root, range.startContainer, range.startOffset)
-    const end = start + s.toString().length
-    const box = root.getBoundingClientRect()
-    const r = range.getBoundingClientRect()
-    setSel({
-      quote,
-      prefix: all.slice(Math.max(0, start - 48), start),
-      suffix: all.slice(end, end + 48),
-      x: Math.min(r.left - box.left + root.scrollLeft, Math.max(0, root.clientWidth - 280)),
-      y: r.bottom - box.top + root.scrollTop + 8,
+    decoRef.current.set(decos)
+  }, [])
+
+  useEffect(() => {
+    applyDecorations()
+  }, [data.threads, applyDecorations])
+
+  useEffect(() => {
+    const t = setTimeout(applyDecorations, 500)
+    return () => clearTimeout(t)
+  }, [content, applyDecorations])
+
+  // ---------- editor mount ----------
+  const handleMount: OnMount = (editor, monaco) => {
+    editorRef.current = editor
+    monacoRef.current = monaco
+
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => saveRef.current())
+    editor.addAction({
+      id: 'studio-add-comment',
+      label: 'Add comment on selection',
+      keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyM],
+      contextMenuGroupId: '1_modification',
+      run: () => commentRef.current(),
     })
-    setCommentBody('')
+
+    editor.onDidChangeCursorSelection((e) => {
+      if (e.selection.isEmpty()) {
+        setBubble(null)
+        return
+      }
+      const pos = editor.getScrolledVisiblePosition(e.selection.getEndPosition())
+      if (!pos) return
+      const width = editor.getLayoutInfo().width
+      setBubble({ top: pos.top + 26, left: Math.max(0, Math.min(pos.left, width - 120)) })
+    })
+    editor.onDidChangeCursorPosition((e) => setCursor({ line: e.position.lineNumber, col: e.position.column }))
+    editor.onMouseDown((e) => {
+      if (e.target.type === monaco.editor.MouseTargetType.GUTTER_GLYPH_MARGIN) {
+        setTab('comments')
+      }
+    })
+    applyDecorations()
   }
 
+  function selectionAnchor(): Pending | null {
+    const editor = editorRef.current
+    const model = editor?.getModel()
+    const sel = editor?.getSelection()
+    if (!editor || !model || !sel || sel.isEmpty()) return null
+    const value = model.getValue()
+    const quote = model.getValueInRange(sel).trim()
+    if (!quote || quote.length > 400) return null
+    const start = model.getOffsetAt(sel.getStartPosition())
+    const end = model.getOffsetAt(sel.getEndPosition())
+    return { quote, prefix: value.slice(Math.max(0, start - 48), start), suffix: value.slice(end, end + 48) }
+  }
+
+  commentRef.current = () => {
+    const a = selectionAnchor()
+    if (!a) return
+    setPending(a)
+    setCommentBody('')
+    setTab('comments')
+    setBubble(null)
+  }
+
+  // ---------- actions ----------
   async function postThread() {
-    if (!sel || !commentBody.trim() || !revId) return
+    if (!pending || !commentBody.trim() || !revId) return
     setBusy('thread')
-    await fetch(`/api/posts/${slug}/threads`, {
+    const r = await fetch(`/api/posts/${slug}/threads`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ revision_id: revId, quote: sel.quote, prefix: sel.prefix, suffix: sel.suffix, body: commentBody.trim() }),
+      body: JSON.stringify({ revision_id: revId, ...pending, body: commentBody.trim() }),
     })
     setBusy('')
-    setSel(null)
+    if (!r.ok) {
+      setNotice('Could not add comment')
+      return
+    }
+    setPending(null)
     setCommentBody('')
-    window.getSelection()?.removeAllRanges()
     await refresh()
   }
 
-  async function saveRevision() {
+  async function saveRevision(): Promise<string | null> {
     setBusy('save')
     const r = await fetch(`/api/posts/${slug}/revisions`, {
       method: 'POST',
@@ -235,26 +342,40 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
     setBusy('')
     if (!r.ok) {
       setNotice('Could not save revision')
-      return
+      return null
     }
     const out = await r.json()
     setRevId(out.id)
     setMessage('')
     setDirty(false)
-    setNotice('Revision saved')
+    setNotice('Saved')
     await refresh()
+    return out.id as string
+  }
+  saveRef.current = () => {
+    if (busy === '') void saveRevision()
   }
 
   async function publish() {
-    if (!previewRef.current || compiledFor !== content || !revId) {
-      setNotice('Wait for the preview to finish, then publish')
+    setBusy('publish')
+    let id: string | null = revId
+    if (dirty) id = await saveRevision()
+    if (!id) {
+      setBusy('')
       return
     }
-    setBusy('publish')
+    let html = ''
+    try {
+      html = await compileToHtml(content)
+    } catch (e) {
+      setBusy('')
+      setNotice('MDX does not compile: ' + (e instanceof Error ? e.message : String(e)))
+      return
+    }
     const r = await fetch(`/api/posts/${slug}/publish`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ revision_id: revId, rendered_html: previewRef.current.innerHTML, title, summary, date }),
+      body: JSON.stringify({ revision_id: id, rendered_html: html, title, summary, date }),
     })
     setBusy('')
     if (!r.ok) {
@@ -286,13 +407,51 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
     await refresh()
   }
 
+  function reveal(quote: string) {
+    const editor = editorRef.current
+    const model = editor?.getModel()
+    if (!editor || !model) return
+    const idx = model.getValue().indexOf(quote)
+    if (idx < 0) return
+    const a = model.getPositionAt(idx)
+    const b = model.getPositionAt(idx + quote.length)
+    const monaco = monacoRef.current
+    if (monaco) editor.setSelection(new monaco.Selection(a.lineNumber, a.column, b.lineNumber, b.column))
+    editor.revealLineInCenter(a.lineNumber)
+    editor.focus()
+  }
+
   function restore(r: Rev) {
     setTitle(r.title)
     setSummary(r.summary)
     setDate(r.date)
     setContent(r.content)
     setDirty(true)
-    setNotice('Loaded an older revision into the editor — save a new revision to keep it')
+    setNotice('Loaded an older revision — save a new revision to keep it')
+  }
+
+  function onPreviewMouseUp() {
+    const s = window.getSelection()
+    const root = previewRef.current
+    if (!s || s.isCollapsed || !root) return
+    const range = s.getRangeAt(0)
+    if (!root.contains(range.commonAncestorContainer)) return
+    const quote = s.toString().trim()
+    if (!quote || quote.length > 400) return
+    const all = root.textContent || ''
+    const pre = document.createRange()
+    pre.selectNodeContents(root)
+    pre.setEnd(range.startContainer, range.startOffset)
+    const start = pre.toString().length
+    const end = start + s.toString().length
+    setPending({
+      quote,
+      prefix: all.slice(Math.max(0, start - 48), start),
+      suffix: all.slice(end, end + 48),
+    })
+    setCommentBody('')
+    setTab('comments')
+    window.getSelection()?.removeAllRanges()
   }
 
   const diffOps = useMemo(() => {
@@ -303,23 +462,28 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
   }, [diffRev, data.revisions, content])
 
   const publishedId = data.post.published_revision_id
+  const openThreads = data.threads.filter((t) => t.status !== 'resolved').length
 
   return (
-    <div className="st-shell st">
-      <div className="st-bar">
-        <div>
+    <div className="st-app st">
+      <div className="st-top">
+        <div className="st-where">
           <a href="/studio" className="st-crumb">
             ← Studio
           </a>
-          <div className="st-title">{title || 'Untitled'}</div>
-          <div className="st-rev-meta">
+          <span className="st-slug">
             /blog/{slug} · {publishedId ? 'published' : 'draft'}
-          </div>
+          </span>
         </div>
         <div className="st-actions">
-          {notice ? <span className="st-rev-meta">{notice}</span> : null}
-          <button onClick={saveRevision} disabled={busy !== ''}>
-            {busy === 'save' ? 'Saving…' : 'Save revision'}
+          {notice ? <span className="st-state">{notice}</span> : null}
+          <span className={`st-state ${dirty ? 'dirty' : ''}`}>{dirty ? '● Unsaved changes' : 'Saved'}</span>
+          <button className={previewOn ? 'active' : ''} onClick={() => setPreviewOn((v) => !v)} aria-pressed={previewOn}>
+            Preview
+          </button>
+          <button onClick={() => saveRevision()} disabled={busy !== ''}>
+            {busy === 'save' ? 'Saving…' : 'Save'}
+            <span className="st-kbd">⌘S</span>
           </button>
           <button className="primary" onClick={publish} disabled={busy !== ''}>
             {busy === 'publish' ? 'Publishing…' : 'Publish'}
@@ -327,143 +491,211 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
         </div>
       </div>
 
-      <div className="st-meta">
-        <div>
-          <label htmlFor="st-title">Title</label>
-          <input id="st-title" value={title} onChange={(e) => { setTitle(e.target.value); setDirty(true) }} />
-        </div>
-        <div>
-          <label htmlFor="st-date">Date</label>
-          <input id="st-date" type="date" value={date} onChange={(e) => { setDate(e.target.value); setDirty(true) }} />
-        </div>
-        <div className="full">
-          <label htmlFor="st-summary">Summary</label>
-          <input id="st-summary" value={summary} onChange={(e) => { setSummary(e.target.value); setDirty(true) }} />
-        </div>
-        <div className="full">
-          <label htmlFor="st-message">Revision note (optional)</label>
-          <input id="st-message" value={message} onChange={(e) => setMessage(e.target.value)} placeholder="what changed and why" />
+      <div className="st-doc">
+        <input
+          className="st-title-input"
+          value={title}
+          placeholder="Title"
+          onChange={(e) => {
+            setTitle(e.target.value)
+            setDirty(true)
+          }}
+        />
+        <div className="st-doc-row">
+          <input
+            className="st-summary-input"
+            value={summary}
+            placeholder="One-line summary…"
+            onChange={(e) => {
+              setSummary(e.target.value)
+              setDirty(true)
+            }}
+          />
+          <input
+            className="st-date-input"
+            type="date"
+            value={date}
+            onChange={(e) => {
+              setDate(e.target.value)
+              setDirty(true)
+            }}
+          />
         </div>
       </div>
 
-      <div className="st-cols">
-        <div className="st-pane">
-          <h2>MDX source {dirty ? '· unsaved changes' : ''}</h2>
-          <textarea
-            className="st-src"
-            value={content}
-            spellCheck={false}
-            onChange={(e) => { setContent(e.target.value); setDirty(true) }}
-            aria-label="MDX source"
-          />
-        </div>
-
-        <div className="st-pane">
-          <h2>Preview · select text to comment</h2>
-          <div className="st-preview-wrap">
-            <div ref={previewRef} className="st-preview" onMouseUp={onMouseUp}>
-              {compileError ? (
-                <div className="st-error">{compileError}</div>
-              ) : Comp ? (
-                <Comp components={mdxComponents} />
-              ) : (
-                <p className="st-rev-meta">Compiling…</p>
-              )}
-            </div>
-            {sel ? (
-              <div className="st-comment-pop" ref={popRef} style={{ left: sel.x, top: sel.y }}>
-                <div className="st-quote">“{sel.quote}”</div>
-                <textarea
-                  autoFocus
-                  rows={2}
-                  value={commentBody}
-                  placeholder="Comment for the agent…"
-                  onChange={(e) => setCommentBody(e.target.value)}
-                />
-                <div className="st-pop-row">
-                  <button onClick={() => setSel(null)}>Cancel</button>
-                  <button className="primary" onClick={postThread} disabled={!commentBody.trim() || busy !== ''}>
-                    Comment
-                  </button>
-                </div>
+      <div className="st-main">
+        <div className="st-editor-pane">
+          <div className="st-editor-wrap">
+            <Editor
+              value={content}
+              language="markdown"
+              theme="paper"
+              beforeMount={(monaco) => monaco.editor.defineTheme('paper', PAPER_THEME as never)}
+              onMount={handleMount}
+              onChange={(v) => {
+                setContent(v ?? '')
+                setDirty(true)
+              }}
+              options={EDITOR_OPTIONS}
+              loading={<div className="st-editor-loading">Loading editor…</div>}
+            />
+            {bubble && !pending ? (
+              <div className="st-comment-bubble" style={{ top: bubble.top, left: bubble.left }}>
+                <button onMouseDown={(e) => e.preventDefault()} onClick={() => commentRef.current()}>
+                  Comment
+                </button>
               </div>
             ) : null}
           </div>
         </div>
-      </div>
 
-      <div className="st-side">
-        <h2 className="st-h">Comments</h2>
-        {data.threads.length === 0 ? (
-          <p className="st-rev-meta">No comments yet. Select text in the preview.</p>
-        ) : (
-          data.threads.map((t) => {
-            const missing = quoteMissing.has(t.id)
-            const st = missing && t.status === 'open' ? 'stale' : t.status
-            return (
-              <div key={t.id} className="st-thread">
-                <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
-                  <span className={`st-badge ${st}`}>{st}</span>
-                  <span className="st-quote">“{t.quote}”</span>
-                </div>
-                {(t.messages || []).map((m) => (
-                  <p key={m.id} className="st-msg">
-                    <span className="who">{m.author}</span>
-                    {m.body}
-                  </p>
-                ))}
-                <div className="st-row">
-                  <input
-                    value={reply[t.id] || ''}
-                    placeholder="Reply…"
-                    onChange={(e) => setReply((r) => ({ ...r, [t.id]: e.target.value }))}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') sendReply(t.id)
-                    }}
-                  />
-                  <button onClick={() => sendReply(t.id)}>Reply</button>
-                  {t.status !== 'resolved' ? (
-                    <button onClick={() => setStatus(t.id, 'resolved')}>Resolve</button>
-                  ) : (
-                    <button onClick={() => setStatus(t.id, 'open')}>Reopen</button>
-                  )}
-                </div>
-              </div>
-            )
-          })
-        )}
-      </div>
-
-      <div className="st-side">
-        <h2 className="st-h">Revisions</h2>
-        {data.revisions.map((r) => (
-          <div key={r.id} className="st-rev">
-            <span>{r.id === revId ? '●' : '○'}</span>
-            <span>{new Date(r.created_at).toLocaleString('en-GB')}</span>
-            <span className="st-rev-meta">{r.author}</span>
-            <span className="st-rev-meta">{r.message}</span>
-            {r.id === publishedId ? <span className="st-badge">published</span> : null}
-            <span style={{ flex: 1 }} />
-            <button onClick={() => setDiffRev(diffRev === r.id ? null : r.id)}>Diff</button>
-            <button onClick={() => restore(r)}>Load</button>
-          </div>
-        ))}
-        {diffRev && diffOps ? (
-          <div className="st-diff">
-            <div className="st-rev-meta" style={{ marginBottom: 8 }}>
-              published/older revision → editor
-            </div>
-            {diffOps.map((o, i) =>
-              o.t === 'same' ? (
-                <span key={i}>{o.s} </span>
-              ) : o.t === 'del' ? (
-                <del key={i}>{o.s} </del>
-              ) : (
-                <ins key={i}>{o.s} </ins>
-              ),
+        {previewOn ? (
+          <div className="st-preview-pane" ref={previewRef} onMouseUp={onPreviewMouseUp}>
+            {compileError ? (
+              <div className="st-error">{compileError}</div>
+            ) : Comp ? (
+              <Comp components={mdxComponents} />
+            ) : (
+              <p className="st-rev-meta">Compiling…</p>
             )}
           </div>
         ) : null}
+
+        <aside className="st-side">
+          <div className="st-tabs">
+            <button className={tab === 'comments' ? 'on' : ''} onClick={() => setTab('comments')}>
+              Comments{openThreads ? ` (${openThreads})` : ''}
+            </button>
+            <button className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')}>
+              History ({data.revisions.length})
+            </button>
+          </div>
+
+          <div className="st-side-body">
+            {tab === 'comments' ? (
+              <>
+                {pending ? (
+                  <div className="st-composer">
+                    <div className="st-quote">“{pending.quote}”</div>
+                    <textarea
+                      autoFocus
+                      rows={3}
+                      value={commentBody}
+                      placeholder="Comment for the agent… (⌘↵ to submit)"
+                      onChange={(e) => setCommentBody(e.target.value)}
+                      onKeyDown={(e) => {
+                        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') postThread()
+                        if (e.key === 'Escape') setPending(null)
+                      }}
+                    />
+                    <div className="st-row">
+                      <button onClick={() => setPending(null)}>Cancel</button>
+                      <button className="primary" onClick={postThread} disabled={!commentBody.trim() || busy !== ''}>
+                        Comment
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+                {data.threads.length === 0 && !pending ? (
+                  <p className="st-rev-meta">
+                    No comments yet. Select text in the editor (or preview) and press Comment — or ⌘⇧M.
+                  </p>
+                ) : null}
+                {data.threads.map((t) => {
+                  const missing = !content.includes(t.quote)
+                  const st = missing && t.status === 'open' ? 'stale' : t.status
+                  return (
+                    <div key={t.id} className={`st-thread ${t.status === 'resolved' ? 'resolved' : ''}`}>
+                      <div className="st-thead">
+                        <span className={`st-badge ${st}`}>{st}</span>
+                        <span style={{ flex: 1 }} />
+                        <button onClick={() => reveal(t.quote)} title="Show in editor">
+                          Show
+                        </button>
+                      </div>
+                      <div className="st-quote">“{t.quote}”</div>
+                      {(t.messages || []).map((m) => (
+                        <p key={m.id} className="st-msg">
+                          <span className="who">{m.author}</span>
+                          {m.body}
+                        </p>
+                      ))}
+                      <div className="st-row">
+                        <input
+                          value={reply[t.id] || ''}
+                          placeholder="Reply…"
+                          onChange={(e) => setReply((r) => ({ ...r, [t.id]: e.target.value }))}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') sendReply(t.id)
+                          }}
+                        />
+                        <button onClick={() => sendReply(t.id)}>Reply</button>
+                        {t.status !== 'resolved' ? (
+                          <button onClick={() => setStatus(t.id, 'resolved')}>Resolve</button>
+                        ) : (
+                          <button onClick={() => setStatus(t.id, 'open')}>Reopen</button>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </>
+            ) : (
+              <>
+                <div className="st-note-input">
+                  <label htmlFor="st-message">Revision note</label>
+                  <input
+                    id="st-message"
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    placeholder="what changed and why (optional)"
+                  />
+                </div>
+                {data.revisions.map((r) => (
+                  <div key={r.id} className="st-rev">
+                    <div className="st-rev-head">
+                      <span>{r.id === revId ? '●' : '○'}</span>
+                      <span>{new Date(r.created_at).toLocaleString('en-GB')}</span>
+                      <span className="st-rev-meta">{r.author}</span>
+                      {r.id === publishedId ? <span className="st-badge">published</span> : null}
+                    </div>
+                    {r.message ? <div className="st-rev-meta">{r.message}</div> : null}
+                    <div className="st-rev-actions">
+                      <button onClick={() => setDiffRev(diffRev === r.id ? null : r.id)}>
+                        {diffRev === r.id ? 'Hide diff' : 'Diff to editor'}
+                      </button>
+                      <button onClick={() => restore(r)}>Load</button>
+                    </div>
+                    {diffRev === r.id && diffOps ? (
+                      <div className="st-diff">
+                        {diffOps.map((o, i) =>
+                          o.t === 'same' ? (
+                            <span key={i}>{o.s} </span>
+                          ) : o.t === 'del' ? (
+                            <del key={i}>{o.s} </del>
+                          ) : (
+                            <ins key={i}>{o.s} </ins>
+                          ),
+                        )}
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        </aside>
+      </div>
+
+      <div className="st-status">
+        <span>{words} words</span>
+        <span>
+          Ln {cursor.line}, Col {cursor.col}
+        </span>
+        <span className="sp" />
+        <span className={dirty ? 'dirty' : ''}>{dirty ? 'unsaved' : 'saved'}</span>
+        <span>rev {revId.slice(0, 7)}</span>
+        <span>{publishedId === revId ? 'published' : publishedId ? 'newer than published' : 'never published'}</span>
       </div>
     </div>
   )

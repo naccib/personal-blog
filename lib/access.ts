@@ -30,7 +30,11 @@ export async function identify(req?: Request): Promise<Identity> {
     const dev = process.env.NODE_ENV !== 'production'
     return { ok: dev, email: dev ? 'dev' : '' }
   }
-  if (!token) return { ok: false, email: '' }
+  if (!token) {
+    // No Access JWT: allow in `next dev`, deny in production (Access always adds the header when configured).
+    const dev = process.env.NODE_ENV !== 'production'
+    return { ok: dev, email: dev ? 'dev' : '' }
+  }
   try {
     const audiences = e.POLICY_AUD.split(',')
       .map((a) => a.trim())
