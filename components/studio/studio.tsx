@@ -175,6 +175,18 @@ const MDX_COMPONENTS = [
     snippet: 'image="$1" code={$2} filename="$3" display="$4" />',
     props: ['image', 'code', 'filename', 'display'],
   },
+  {
+    name: 'Er7Anatomy',
+    detail: 'annotated ER7 segment (scroll-reveal)',
+    snippet: ' />',
+    props: [],
+  },
+  {
+    name: 'Hl7Flow',
+    detail: 'scroll-driven HL7 v2 flow (six beats)',
+    snippet: ' />',
+    props: [],
+  },
 ]
 
 let completionsRegistered = false
