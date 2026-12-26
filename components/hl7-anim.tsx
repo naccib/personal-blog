@@ -1,11 +1,14 @@
 import React from 'react'
 
 // --- ER7 anatomy -----------------------------------------------------------
-// The segment is one unbroken string. Three labels sit above it and point at
-// the characters with elbow leaders (vertical drop, horizontal run, arrowhead).
-// Positions are in ch, so they line up with a monospaced line by construction.
+// One PID segment, unbroken. Three labels sit above it; an SVG overlay (in ch
+// units across, px down) draws the elbow leaders and arrowheads so they land
+// on the exact character. viewBox x = character cells, y = pixels below the
+// label row; preserveAspectRatio="none" maps x to ch and y to px.
 
 const ER7 = 'PID|1||EPI-000124^^^HMRN^MR||TESTPATIENT^JOHN'
+const CHARS = ER7.length
+const SVG_H = 82
 
 type Ann = { label: string; left: number; target: number; straight?: boolean }
 
@@ -15,26 +18,46 @@ const ANNOTATIONS: Ann[] = [
   { label: 'component separator', left: 20.5, target: 17.5 },
 ]
 
+const ELBOW_Y = 70
+
+function arrowHead(a: Ann): string {
+  const t = a.target
+  const y = ELBOW_Y
+  if (a.straight) {
+    // pointing down
+    return `${t},${y + 8} ${t - 0.28},${y} ${t + 0.28},${y}`
+  }
+  const dir = a.left > a.target ? 1 : -1 // where the base sits relative to the tip
+  const bx = t + dir * 0.55
+  return `${t},${y} ${bx},${y - 3.5} ${bx},${y + 3.5}`
+}
+
 export function Er7Anatomy() {
   return (
     <figure className="er7">
       <div className="er7-scroll">
         <div className="er7-inner">
-          {ANNOTATIONS.map((a) => {
-            const left = Math.min(a.left, a.target)
-            const width = Math.abs(a.left - a.target)
-            const head = a.straight ? 'd' : a.left > a.target ? 'l' : 'r'
-            return (
-              <React.Fragment key={a.label}>
-                <span className="er7-lab" style={{ left: `${a.left}ch`, transform: a.straight ? 'translateX(-50%)' : undefined }}>
-                  <em>{a.label}</em>
-                </span>
-                <span className="er7-drop" style={{ left: `${a.left}ch` }} />
-                {a.straight ? null : <span className="er7-run" style={{ left: `${left}ch`, width: `${width}ch` }} />}
-                <span className={`er7-head er7-head-${head}`} style={{ left: `${a.target}ch` }} />
-              </React.Fragment>
-            )
-          })}
+          {ANNOTATIONS.map((a) => (
+            <span
+              key={a.label}
+              className="er7-lab"
+              style={{ left: `${a.left}ch`, transform: a.straight ? 'translateX(-50%)' : undefined }}
+            >
+              <em>{a.label}</em>
+            </span>
+          ))}
+          <svg className="er7-svg" viewBox={`0 0 ${CHARS} ${SVG_H}`} preserveAspectRatio="none" aria-hidden="true">
+            {ANNOTATIONS.map((a) => (
+              <path
+                key={`l-${a.label}`}
+                className="er7-leader"
+                d={a.straight ? `M ${a.left} 20 V ${ELBOW_Y}` : `M ${a.left} 20 V ${ELBOW_Y} H ${a.target}`}
+              />
+            ))}
+            {ANNOTATIONS.map((a) => (
+              <polygon key={`h-${a.label}`} className="er7-arrow" points={arrowHead(a)} />
+            ))}
+          </svg>
           <code className="er7-code">{ER7}</code>
         </div>
       </div>
@@ -49,8 +72,7 @@ export function Er7Anatomy() {
 
 // --- HL7 flow: a conversation ----------------------------------------------
 // A generic admission flow, deliberately not the derm result from further
-// down the article. Six messages; each reveals as the reader scrolls, and
-// stays on screen, so by the end the whole conversation is visible.
+// down the article. Six messages; each reveals as it enters the viewport.
 
 const SCRIPT: { who: string; type: string; say: string; key?: string }[] = [
   { who: 'Epic → the ward app', type: 'ADT^A01', say: 'Jane Doe is being admitted to Ward 3, bed 12.' },
@@ -66,13 +88,10 @@ export function Hl7Flow() {
     <figure className="hl7flow">
       <div className="hf-anim">
         <div className="hf-stage">
-          <div className="hf-head">
-            <span>HL7 v2 flow</span>
-            <span>six messages</span>
-          </div>
+          <p className="hf-head">A sample HL7 flow</p>
           <ol className="hf-script">
             {SCRIPT.map((l, i) => (
-              <li key={i} className={`hf-row hf-row${i + 1}`}>
+              <li key={i} className="hf-row">
                 <span className="hf-who">{l.who}</span>
                 <span className="hf-what">
                   <span className={`hf-type${l.type === 'ACK' ? ' ack' : ''}`}>{l.type}</span>
@@ -85,6 +104,7 @@ export function Hl7Flow() {
         </div>
       </div>
       <div className="hf-static">
+        <p className="hf-head">A sample HL7 flow</p>
         <ol className="hf-static-list">
           {SCRIPT.map((l, i) => (
             <li key={i}>
