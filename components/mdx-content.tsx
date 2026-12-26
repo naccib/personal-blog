@@ -58,7 +58,7 @@ function highlight(code: string, filename?: string, language?: string) {
 export function Cover({ src, alt, caption }: { src: string; alt: string; caption?: string }) {
   return (
     <figure>
-      <img src={src} alt={alt} />
+      <img src={src} alt={alt} loading="lazy" decoding="async" />
       {caption ? <figcaption>{caption}</figcaption> : null}
     </figure>
   )
@@ -89,7 +89,7 @@ export function CodeWithImage({
   const cls = display === 'side-by-side' ? 'side' : 'stack'
   return (
     <figure className={`codewithimage ${cls}`}>
-      <img src={image} alt={filename || ''} />
+      <img src={image} alt={filename || ''} loading="lazy" decoding="async" />
       <div className="codewrap">
         {filename ? <figcaption>{filename}</figcaption> : null}
         <pre>

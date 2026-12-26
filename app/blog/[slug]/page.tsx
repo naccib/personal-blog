@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { SiteHeader, SiteFoot } from '@/components/site-header'
 import { JsonLd } from '@/components/json-ld'
-import { getPublished } from '@/lib/repo'
+import { getPublished, listPublished } from '@/lib/repo'
 import { formatDate } from '@/lib/format'
 import { SITE } from '@/lib/seo'
 
@@ -44,6 +44,7 @@ export default async function PostPage({ params }: Props) {
   if (!post) notFound()
 
   const html = post.rendered_html || ''
+  const others = (await listPublished().catch(() => [])).filter((p) => p.slug !== slug).slice(0, 2)
   const canonical = `${SITE}/blog/${slug}`
   const published = post.date || post.created_at
   return (
@@ -77,6 +78,24 @@ export default async function PostPage({ params }: Props) {
       <div className="post-foot">
         <Link href="/blog">All writing</Link>
       </div>
+
+      {others.length ? (
+        <section className="more" aria-label="More writing">
+          <div className="lbl">More writing</div>
+          <ul className="posts">
+            {others.map((p) => (
+              <li key={p.slug}>
+                <Link href={`/blog/${p.slug}`}>
+                  <span className="date">{formatDate(p.date || p.created_at)}</span>
+                  <span className="ptitle">{p.title}</span>
+                  {p.summary ? <span className="summary">{p.summary}</span> : null}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <div style={{ height: 40 }} />
       <SiteFoot />
     </div>

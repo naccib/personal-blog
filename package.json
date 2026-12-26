@@ -11,7 +11,7 @@
     "db:local": "wrangler d1 execute DB --local --file=migrations/0001_init.sql",
     "db:seed": "node scripts/seed.mjs | wrangler d1 execute DB --local --file=/dev/stdin",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
-    "prebuild": "node scripts/copy-monaco.mjs",
+    "prebuild": "node scripts/copy-monaco.mjs && node scripts/copy-fonts.mjs && node scripts/check-images.mjs",
     "monaco": "node scripts/copy-monaco.mjs"
   },
   "dependencies": {
@@ -19,6 +19,7 @@
     "@monaco-editor/react": "^4.7.0",
     "@opennextjs/cloudflare": "^1.0.0-beta.3",
     "highlight.js": "^11.13.0",
+    "image-size": "^2.4.0",
     "jose": "^5.9.6",
     "monaco-editor": "^0.52.2",
     "next": "15.1.1",

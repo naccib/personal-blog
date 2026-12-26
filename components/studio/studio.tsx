@@ -5,6 +5,7 @@ import type { ComponentType } from 'react'
 import Editor, { loader as monacoLoader, type OnMount } from '@monaco-editor/react'
 import rehypeHighlight from 'rehype-highlight'
 import remarkGfm from 'remark-gfm'
+import { rehypeImages } from '@/lib/rehype-images.mjs'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { mdxComponents } from '@/components/mdx-content'
@@ -77,7 +78,7 @@ function tokenDiff(a: string, b: string) {
 
 async function compileToHtml(src: string) {
   const [{ evaluate }, runtime] = await Promise.all([import('@mdx-js/mdx'), import('react/jsx-runtime')])
-  const mod = await evaluate(src, { ...runtime, remarkPlugins: [remarkGfm], rehypePlugins: [rehypeHighlight] })
+  const mod = await evaluate(src, { ...runtime, remarkPlugins: [remarkGfm], rehypePlugins: [rehypeHighlight, rehypeImages] })
   const host = document.createElement('div')
   const root = createRoot(host)
   flushSync(() => root.render(React.createElement(mod.default, { components: mdxComponents })))
@@ -331,7 +332,7 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
         const mod = await evaluate(content, {
           ...runtime,
           remarkPlugins: [remarkGfm],
-          rehypePlugins: [rehypeHighlight, rehypeSourceLines],
+          rehypePlugins: [rehypeHighlight, rehypeImages, rehypeSourceLines],
         })
         if (cancelled) return
         setComp(() => mod.default)
@@ -520,9 +521,52 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
     if (busy === '') void saveRevision()
   }
 
+  async function validateImages(src: string): Promise<string[]> {
+    const urls = new Set<string>()
+    for (const m of src.matchAll(/!\[[^\]]*\]\(([^)\s]+)/g)) urls.add(m[1])
+    for (const m of src.matchAll(/(?:src|image)\s*=\s*["']([^"']+)["']/g)) urls.add(m[1])
+    const problems: string[] = []
+    for (const raw of urls) {
+      if (raw.startsWith('data:')) continue
+      let abs: string
+      try {
+        abs = new URL(raw, location.origin).toString()
+      } catch {
+        continue
+      }
+      const sameSite = abs.startsWith(location.origin) || abs.startsWith('https://galmeida.uk')
+      const dims = await new Promise<{ w: number; h: number } | null>((res) => {
+        const img = new Image()
+        img.onload = () => res({ w: img.naturalWidth, h: img.naturalHeight })
+        img.onerror = () => res(null)
+        img.src = abs
+      })
+      if (!dims) {
+        if (sameSite) problems.push(`${raw} — could not load`)
+        continue
+      }
+      if (!sameSite) continue
+      const longEdge = Math.max(dims.w, dims.h)
+      if (longEdge < 900) problems.push(`${raw} — ${dims.w}×${dims.h}, long edge below the 900 px minimum`)
+      try {
+        const head = await fetch(abs, { method: 'HEAD', signal: AbortSignal.timeout(8000) })
+        const len = Number(head.headers.get('content-length') || 0)
+        if (len > 400 * 1024) problems.push(`${raw} — ${Math.round(len / 1024)} KB, above the 400 KB limit`)
+      } catch {
+        /* size unknown: dimensions were checked, good enough */
+      }
+    }
+    return problems
+  }
+
   async function publish() {
     setBusy('publish')
     try {
+      const imgProblems = await validateImages(content)
+      if (imgProblems.length) {
+        setNotice('Image standard: ' + imgProblems.join(' · '))
+        return
+      }
       let id: string | null = revId
       if (dirty) id = await saveRevision()
       if (!id) return

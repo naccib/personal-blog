@@ -6,9 +6,9 @@ Personal site: landing page, blog, CV and an Access-gated review studio. Next.js
 
 | Route | What |
 |---|---|
-| `/` | Landing (v1 design). *Latest* reads the newest published post from D1. |
+| `/` | Landing: served as raw HTML by `app/route.ts` + `lib/landing.ts` (no Next client JS, preloaded fonts, *Latest* read from D1). |
 | `/blog` | Post index — date, title, summary. |
-| `/blog/[slug]` | Published post; serves the `rendered_html` snapshot stored on the published revision. |
+| `/blog/[slug]` | Published post; serves the `rendered_html` snapshot stored on the published revision, plus a *More writing* list of other posts. |
 | `/cv` | HTML CV with a Download PDF link (`/cv.pdf`). |
 | `/studio`, `/studio/[slug]` | Review studio (Cloudflare Access). |
 | `/api/*` | Studio/agent API (Cloudflare Access). |
@@ -71,6 +71,15 @@ A `POST .../revisions` with `resolves: [threadId]` marks those threads `addresse
 - `public/og.png` is the 1200×630 share card (source in `scripts/og.html`; re-render with headless Chromium if the copy changes).
 - `app/not-found.tsx` is the styled 404; `app/sitemap.ts` lists published posts; `app/robots.ts` disallows `/studio` and `/api/`. `www.galmeida.uk` 301s to the apex via a Cloudflare redirect rule.
 
+## Images
+
+Content images live under `public/blog/<slug>/` and follow a standard enforced at two points:
+
+- `scripts/check-images.mjs` (runs in `prebuild`): every image under `public/blog` must be jpg/jpeg/png/webp, have a long edge of at least **900 px**, and be at most **400 KB** — otherwise the build fails.
+- The studio publish pre-flight (`validateImages`): before publishing it checks the same-origin images referenced in the MDX (markdown images, `<img src>`, `<Cover src>`, `<CodeWithImage image>`): long edge ≥ 900 px and ≤ 400 KB; publishing is blocked with a message otherwise. External images are not checked.
+- Rendering adds `loading="lazy" decoding="async"` to every image after the first (markdown images via `lib/rehype-images.mjs`; components in `components/mdx-content.tsx` / `scripts/render-mdx.mjs`).
+- After changing the render pipeline, re-render stored HTML with `node scripts/rerender-post.mjs <slug>`.
+
 ## Fonts
 
-Fraunces and Source Serif 4, self-hosted in `app/fonts/` (latin subsets, woff2) and loaded with `next/font/local`.
+Fraunces and Source Serif 4, self-hosted woff2. The source files live in `app/fonts/` and are copied to `public/fonts/` by `scripts/copy-fonts.mjs` (prebuild); `globals.css` declares `@font-face` against `/fonts/...` and the root layout (and the raw landing HTML) preload the two regular weights.

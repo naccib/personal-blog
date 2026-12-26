@@ -1,11 +1,16 @@
+@font-face{font-family:Fraunces;src:url("/fonts/fraunces-normal-300-700.woff2") format("woff2");font-weight:300 700;font-style:normal;font-display:swap}
+@font-face{font-family:Fraunces;src:url("/fonts/fraunces-italic-300-700.woff2") format("woff2");font-weight:300 700;font-style:italic;font-display:swap}
+@font-face{font-family:"Source Serif 4";src:url("/fonts/source-serif-4-normal-200-600.woff2") format("woff2");font-weight:200 600;font-style:normal;font-display:swap}
+@font-face{font-family:"Source Serif 4";src:url("/fonts/source-serif-4-italic-200-600.woff2") format("woff2");font-weight:200 600;font-style:italic;font-display:swap}
+
 :root{
   --paper:#fbf9f3;
   --ink:#221f1b;
   --muted:#6d6459;
   --rule:#ddd5c6;
   --accent:#a8502a;
-  --serif:var(--font-serif),"Source Serif 4",Georgia,"Times New Roman",serif;
-  --display:var(--font-display),Fraunces,Georgia,serif;
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --display:Fraunces,Georgia,serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 }
 *{box-sizing:border-box}
@@ -143,6 +148,8 @@ a:hover{text-decoration-color:var(--accent);color:var(--accent)}
 .post-foot{margin-top:2.6em;padding-top:16px;border-top:1px solid var(--rule);display:flex;flex-wrap:wrap;gap:6px 22px;font-size:11.5px;letter-spacing:.17em;text-transform:uppercase;font-weight:500}
 .post-foot a{text-decoration:none;color:var(--muted)}
 .post-foot a:hover{color:var(--accent)}
+.more{margin-top:30px}
+.more .posts{margin-top:12px}
 
 /* cv */
 .cv{padding:clamp(44px,7.5vh,88px) 0 clamp(48px,8vh,96px)}
