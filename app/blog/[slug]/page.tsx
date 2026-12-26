@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { SiteHeader, SiteFoot } from '@/components/site-header'
 import { JsonLd } from '@/components/json-ld'
+import { PostInteractive } from '@/components/post-interactive'
 import { getPublished, listPublished } from '@/lib/repo'
 import { formatDate } from '@/lib/format'
 import { SITE } from '@/lib/seo'
@@ -75,6 +76,7 @@ export default async function PostPage({ params }: Props) {
         </header>
         <div className="post-body prose" dangerouslySetInnerHTML={{ __html: html }} />
       </article>
+      <PostInteractive />
       <div className="post-foot">
         <Link href="/blog">All writing</Link>
       </div>
