@@ -31,7 +31,7 @@ export default async function PostPage({ params }: Props) {
           <h1>{post.title}</h1>
           {post.summary ? <p className="standfirst">{post.summary}</p> : null}
         </header>
-        <div className="post-body" dangerouslySetInnerHTML={{ __html: html }} />
+        <div className="post-body prose" dangerouslySetInnerHTML={{ __html: html }} />
       </article>
       <div className="post-foot">
         <Link href="/blog">All writing</Link>

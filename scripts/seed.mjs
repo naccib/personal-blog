@@ -7,6 +7,7 @@ import { evaluate } from '@mdx-js/mdx'
 import * as runtime from 'react/jsx-runtime'
 import { renderToStaticMarkup } from 'react-dom/server'
 import rehypeHighlight from 'rehype-highlight'
+import remarkGfm from 'remark-gfm'
 import hljs from 'highlight.js/lib/core'
 import python from 'highlight.js/lib/languages/python'
 import typescript from 'highlight.js/lib/languages/typescript'
@@ -69,7 +70,7 @@ const components = {
     ),
 }
 
-const mod = await evaluate(body, { ...runtime, rehypePlugins: [rehypeHighlight] })
+const mod = await evaluate(body, { ...runtime, remarkPlugins: [remarkGfm], rehypePlugins: [rehypeHighlight] })
 const html = renderToStaticMarkup(e(mod.default, { components }))
 
 const q = (s) => `'${String(s).replace(/'/g, "''")}'`

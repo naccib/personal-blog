@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentType } from 'react'
 import Editor, { loader as monacoLoader, type OnMount } from '@monaco-editor/react'
 import rehypeHighlight from 'rehype-highlight'
+import remarkGfm from 'remark-gfm'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { mdxComponents } from '@/components/mdx-content'
@@ -19,7 +20,7 @@ type Rev = {
   title: string
   summary: string
   date: string
-  content: string
+  content?: string
   author: string
   message: string
   created_at: string
@@ -76,13 +77,31 @@ function tokenDiff(a: string, b: string) {
 
 async function compileToHtml(src: string) {
   const [{ evaluate }, runtime] = await Promise.all([import('@mdx-js/mdx'), import('react/jsx-runtime')])
-  const mod = await evaluate(src, { ...runtime, rehypePlugins: [rehypeHighlight] })
+  const mod = await evaluate(src, { ...runtime, remarkPlugins: [remarkGfm], rehypePlugins: [rehypeHighlight] })
   const host = document.createElement('div')
   const root = createRoot(host)
   flushSync(() => root.render(React.createElement(mod.default, { components: mdxComponents })))
   const html = host.innerHTML
   root.unmount()
   return html
+}
+
+// Adds data-line="<source line>" to every rendered element so the preview can be
+// synced with the editor cursor and clicks can jump back to source.
+function rehypeSourceLines() {
+  return (tree: { children?: unknown[] } & Record<string, unknown>) => {
+    const walk = (node: Record<string, unknown>) => {
+      const pos = node.position as { start?: { line?: number } } | undefined
+      if (node.type === 'element' && pos?.start?.line) {
+        const props = (node.properties as Record<string, unknown>) || {}
+        props['data-line'] = String(pos.start.line)
+        node.properties = props
+      }
+      const children = node.children as Record<string, unknown>[] | undefined
+      if (children) for (const c of children) walk(c)
+    }
+    walk(tree)
+  }
 }
 
 const PAPER_THEME = {
@@ -259,6 +278,8 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
   const [notice, setNotice] = useState('')
   const [diffRev, setDiffRev] = useState<string | null>(null)
   const [reply, setReply] = useState<Record<string, string>>({})
+  const [revContent, setRevContent] = useState<Record<string, string>>({})
+  const [diffLoading, setDiffLoading] = useState(false)
   const previewRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<MonacoEditor | null>(null)
   const monacoRef = useRef<Monaco | null>(null)
@@ -267,15 +288,37 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
   const commentRef = useRef<() => void>(() => {})
   const threadsRef = useRef<Thread[]>(initial.threads)
   threadsRef.current = data.threads
+  const previewOnRef = useRef(previewOn)
+  previewOnRef.current = previewOn
+  const previewSyncRef = useRef<(line: number) => void>(() => {})
 
   const words = useMemo(() => (content.trim() ? content.trim().split(/\s+/).length : 0), [content])
 
+  // fetch wrapper: never hangs (20s timeout), never returns an Access login page as success
+  async function api<T = unknown>(path: string, init?: RequestInit): Promise<T> {
+    let r: Response
+    try {
+      r = await fetch(path, { ...init, signal: AbortSignal.timeout(20000) })
+    } catch {
+      throw new Error('Connection problem — try again')
+    }
+    const ct = r.headers.get('content-type') || ''
+    if (!r.ok || !ct.includes('json')) throw new Error('Request failed — reload the page and sign in again')
+    return (await r.json()) as T
+  }
+
   const refresh = useCallback(async () => {
-    const r = await fetch(`/api/posts/${slug}`, { cache: 'no-store' })
-    if (!r.ok) return null
-    const d: Data = await r.json()
-    setData(d)
-    return d
+    try {
+      const r = await fetch(`/api/posts/${slug}`, { cache: 'no-store', signal: AbortSignal.timeout(20000) })
+      const ct = r.headers.get('content-type') || ''
+      if (!r.ok || !ct.includes('json')) throw new Error('auth')
+      const d: Data = await r.json()
+      setData(d)
+      return d
+    } catch {
+      setNotice('Could not reload the post — check the connection')
+      return null
+    }
   }, [slug])
 
   // ---------- preview compile (only when preview is on) ----------
@@ -285,7 +328,11 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
     const t = setTimeout(async () => {
       try {
         const [{ evaluate }, runtime] = await Promise.all([import('@mdx-js/mdx'), import('react/jsx-runtime')])
-        const mod = await evaluate(content, { ...runtime, rehypePlugins: [rehypeHighlight] })
+        const mod = await evaluate(content, {
+          ...runtime,
+          remarkPlugins: [remarkGfm],
+          rehypePlugins: [rehypeHighlight, rehypeSourceLines],
+        })
         if (cancelled) return
         setComp(() => mod.default)
         setCompileError('')
@@ -339,6 +386,35 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
     return () => clearTimeout(t)
   }, [content, applyDecorations])
 
+  // source line -> preview scroll (only when the target block is out of view)
+  const scrollPreviewToLine = useCallback((line: number) => {
+    if (!previewOnRef.current) return
+    const pane = previewRef.current
+    if (!pane) return
+    const els = Array.from(pane.querySelectorAll<HTMLElement>('[data-line]'))
+    if (!els.length) return
+    let target: HTMLElement | null = els[0]
+    let best = -1
+    for (const el of els) {
+      const l = Number(el.dataset.line)
+      if (Number.isFinite(l) && l <= line && l >= best) {
+        best = l
+        target = el
+      }
+    }
+    const pr = pane.getBoundingClientRect()
+    const tr = target.getBoundingClientRect()
+    const top = tr.top - pr.top
+    if (top < 8 || top + Math.min(tr.height, pane.clientHeight) > pane.clientHeight - 8) {
+      pane.scrollTo({ top: Math.max(0, pane.scrollTop + top - 24) })
+    }
+  }, [])
+  previewSyncRef.current = scrollPreviewToLine
+
+  useEffect(() => {
+    scrollPreviewToLine(cursor.line)
+  }, [cursor.line, previewOn, Comp, scrollPreviewToLine])
+
   // ---------- editor mount ----------
   const handleMount: OnMount = (editor, monaco) => {
     editorRef.current = editor
@@ -368,7 +444,10 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
     editor.onMouseDown((e) => {
       if (e.target.type === monaco.editor.MouseTargetType.GUTTER_GLYPH_MARGIN) {
         setTab('comments')
+        return
       }
+      const line = e.target.position?.lineNumber
+      if (line) previewSyncRef.current(line)
     })
     applyDecorations()
   }
@@ -399,40 +478,43 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
   async function postThread() {
     if (!pending || !commentBody.trim() || !revId) return
     setBusy('thread')
-    const r = await fetch(`/api/posts/${slug}/threads`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ revision_id: revId, ...pending, body: commentBody.trim() }),
-    })
-    setBusy('')
-    if (!r.ok) {
-      setNotice('Could not add comment')
-      return
+    try {
+      await api(`/api/posts/${slug}/threads`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ revision_id: revId, ...pending, body: commentBody.trim() }),
+      })
+      setPending(null)
+      setCommentBody('')
+      await refresh()
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'Could not add comment')
+    } finally {
+      setBusy('')
     }
-    setPending(null)
-    setCommentBody('')
-    await refresh()
   }
 
   async function saveRevision(): Promise<string | null> {
     setBusy('save')
-    const r = await fetch(`/api/posts/${slug}/revisions`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ parent_id: revId, title, summary, date, content, message }),
-    })
-    setBusy('')
-    if (!r.ok) {
-      setNotice('Could not save revision')
+    try {
+      const out = await api<{ id: string }>(`/api/posts/${slug}/revisions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ parent_id: revId, title, summary, date, content, message }),
+      })
+      setRevId(out.id)
+      setMessage('')
+      setDirty(false)
+      setNotice('Saved')
+      setBusy('')
+      void refresh()
+      return out.id
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'Could not save revision')
       return null
+    } finally {
+      setBusy('')
     }
-    const out = await r.json()
-    setRevId(out.id)
-    setMessage('')
-    setDirty(false)
-    setNotice('Saved')
-    await refresh()
-    return out.id as string
   }
   saveRef.current = () => {
     if (busy === '') void saveRevision()
@@ -440,32 +522,29 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
 
   async function publish() {
     setBusy('publish')
-    let id: string | null = revId
-    if (dirty) id = await saveRevision()
-    if (!id) {
-      setBusy('')
-      return
-    }
-    let html = ''
     try {
-      html = await compileToHtml(content)
+      let id: string | null = revId
+      if (dirty) id = await saveRevision()
+      if (!id) return
+      let html = ''
+      try {
+        html = await compileToHtml(content)
+      } catch (e) {
+        setNotice('MDX does not compile: ' + (e instanceof Error ? e.message : String(e)))
+        return
+      }
+      await api(`/api/posts/${slug}/publish`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ revision_id: id, rendered_html: html, title, summary, date }),
+      })
+      setNotice('Published — live at /blog/' + slug)
+      void refresh()
     } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'Publish failed')
+    } finally {
       setBusy('')
-      setNotice('MDX does not compile: ' + (e instanceof Error ? e.message : String(e)))
-      return
     }
-    const r = await fetch(`/api/posts/${slug}/publish`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ revision_id: id, rendered_html: html, title, summary, date }),
-    })
-    setBusy('')
-    if (!r.ok) {
-      setNotice('Publish failed')
-      return
-    }
-    setNotice('Published — live at /blog/' + slug)
-    await refresh()
   }
 
   async function setStatus(id: string, status: string) {
@@ -503,13 +582,71 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
     editor.focus()
   }
 
-  function restore(r: Rev) {
-    setTitle(r.title)
-    setSummary(r.summary)
-    setDate(r.date)
-    setContent(r.content)
-    setDirty(true)
-    setNotice('Loaded an older revision — save a new revision to keep it')
+  async function loadRevContent(id: string): Promise<string> {
+    if (revContent[id] !== undefined) return revContent[id]
+    const d = await api<{ content: string }>(`/api/revisions/${id}`)
+    setRevContent((c) => ({ ...c, [id]: d.content }))
+    return d.content
+  }
+
+  async function restore(r: Rev) {
+    try {
+      const text = await loadRevContent(r.id)
+      setTitle(r.title)
+      setSummary(r.summary)
+      setDate(r.date)
+      setContent(text)
+      setDirty(true)
+      setNotice('Loaded an older revision — save a new revision to keep it')
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'Could not load revision')
+    }
+  }
+
+  async function toggleDiff(id: string) {
+    if (diffRev === id) {
+      setDiffRev(null)
+      return
+    }
+    setDiffRev(id)
+    if (revContent[id] === undefined) {
+      setDiffLoading(true)
+      try {
+        await loadRevContent(id)
+      } catch (e) {
+        setNotice(e instanceof Error ? e.message : 'Could not load revision')
+        setDiffRev(null)
+      } finally {
+        setDiffLoading(false)
+      }
+    }
+  }
+
+  function lineFromPreviewTarget(el: HTMLElement | null, pane: HTMLElement): number | null {
+    let cur: HTMLElement | null = el
+    while (cur && cur !== pane) {
+      const l = cur.dataset?.line
+      if (l) return Number(l)
+      cur = cur.parentElement
+    }
+    const all = Array.from(pane.querySelectorAll<HTMLElement>('[data-line]'))
+    if (!all.length) return null
+    let best: number | null = null
+    for (const n of all) {
+      if (el && n.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) best = Number(n.dataset.line)
+    }
+    return best ?? Number(all[0].dataset.line)
+  }
+
+  function onPreviewClick(e: React.MouseEvent) {
+    const root = previewRef.current
+    const editor = editorRef.current
+    if (!root || !editor) return
+    if (!window.getSelection()?.isCollapsed) return
+    const line = lineFromPreviewTarget(e.target as HTMLElement, root)
+    if (line == null || !Number.isFinite(line)) return
+    editor.revealLineInCenter(line)
+    editor.setPosition({ lineNumber: line, column: 1 })
   }
 
   function onPreviewMouseUp() {
@@ -538,10 +675,10 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
 
   const diffOps = useMemo(() => {
     if (!diffRev) return null
-    const old = data.revisions.find((r) => r.id === diffRev)
-    if (!old) return null
-    return tokenDiff(old.content, content)
-  }, [diffRev, data.revisions, content])
+    const oldText = revContent[diffRev]
+    if (oldText === undefined) return null
+    return tokenDiff(oldText, content)
+  }, [diffRev, revContent, content])
 
   const publishedId = data.post.published_revision_id
   const openThreads = data.threads.filter((t) => t.status !== 'resolved').length
@@ -632,7 +769,7 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
         </div>
 
         {previewOn ? (
-          <div className="st-preview-pane" ref={previewRef} onMouseUp={onPreviewMouseUp}>
+          <div className="st-preview-pane prose" ref={previewRef} onMouseUp={onPreviewMouseUp} onClick={onPreviewClick}>
             {compileError ? (
               <div className="st-error">{compileError}</div>
             ) : Comp ? (
@@ -663,10 +800,13 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
                       autoFocus
                       rows={3}
                       value={commentBody}
-                      placeholder="Comment for the agent… (⌘↵ to submit)"
+                      placeholder="Comment for the agent… (Enter to send, Shift+Enter for a new line)"
                       onChange={(e) => setCommentBody(e.target.value)}
                       onKeyDown={(e) => {
-                        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') postThread()
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault()
+                          postThread()
+                        }
                         if (e.key === 'Escape') setPending(null)
                       }}
                     />
@@ -743,11 +883,12 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
                     </div>
                     {r.message ? <div className="st-rev-meta">{r.message}</div> : null}
                     <div className="st-rev-actions">
-                      <button onClick={() => setDiffRev(diffRev === r.id ? null : r.id)}>
+                      <button onClick={() => toggleDiff(r.id)}>
                         {diffRev === r.id ? 'Hide diff' : 'Diff to editor'}
                       </button>
                       <button onClick={() => restore(r)}>Load</button>
                     </div>
+                    {diffRev === r.id && diffLoading ? <div className="st-rev-meta">Loading diff…</div> : null}
                     {diffRev === r.id && diffOps ? (
                       <div className="st-diff">
                         {diffOps.map((o, i) =>

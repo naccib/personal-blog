@@ -125,11 +125,11 @@ export async function listRevisions(postId: string) {
   return (
     await db
       .prepare(
-        `SELECT id, parent_id, title, summary, date, content, author, message, created_at
+        `SELECT id, parent_id, title, summary, date, author, message, created_at
          FROM revisions WHERE post_id = ? ORDER BY created_at DESC, rowid DESC`,
       )
       .bind(postId)
-      .all<Omit<RevisionRow, 'rendered_html' | 'post_id'>>()
+      .all<Omit<RevisionRow, 'rendered_html' | 'post_id' | 'content'>>()
   ).results
 }
 
