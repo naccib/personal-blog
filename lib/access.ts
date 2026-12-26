@@ -1,10 +1,23 @@
-import { createRemoteJWKSet, jwtVerify } from 'jose'
+import { createLocalJWKSet, jwtVerify, type JWK } from 'jose'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { headers } from 'next/headers'
 
 export type Identity = { ok: boolean; email: string }
 
-let jwks: ReturnType<typeof createRemoteJWKSet> | null = null
+type KeySet = ReturnType<typeof createLocalJWKSet>
+let keySets: Record<string, KeySet> = {}
+
+// Fetch the Access JWKS with the global fetch and build a local key set.
+// jose's remote loader uses Node's https, which the Workers runtime does not provide.
+async function getKeySet(teamDomain: string): Promise<KeySet> {
+  const cached = keySets[teamDomain]
+  if (cached) return cached
+  const res = await fetch(`https://${teamDomain}/cdn-cgi/access/certs`)
+  const { keys } = (await res.json()) as { keys: JWK[] }
+  const set = createLocalJWKSet({ keys })
+  keySets[teamDomain] = set
+  return set
+}
 
 export async function identify(req?: Request): Promise<Identity> {
   const { env } = await getCloudflareContext({ async: true })
@@ -19,12 +32,14 @@ export async function identify(req?: Request): Promise<Identity> {
   }
   if (!token) return { ok: false, email: '' }
   try {
-    jwks ??= createRemoteJWKSet(new URL(`https://${e.TEAM_DOMAIN}/cdn-cgi/access/certs`))
-    const audiences = e.POLICY_AUD.split(',').map((a) => a.trim()).filter(Boolean)
-    const { payload } = await jwtVerify(token, jwks, { audience: audiences })
+    const audiences = e.POLICY_AUD.split(',')
+      .map((a) => a.trim())
+      .filter(Boolean)
+    const { payload } = await jwtVerify(token, await getKeySet(e.TEAM_DOMAIN), { audience: audiences })
     const email = (payload.email as string) || (payload.common_name as string) || 'agent'
     return { ok: true, email }
-  } catch {
+  } catch (err) {
+    console.error('access: verify failed', err instanceof Error ? err.message : String(err))
     return { ok: false, email: '' }
   }
 }
