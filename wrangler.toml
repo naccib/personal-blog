@@ -1,7 +1,17 @@
-  main = ".open-next/worker.js"
-  name = "personal-blog"
-  compatibility_date = "2025-03-25"
-  compatibility_flags = ["nodejs_compat"]
-  [assets]
-  directory = ".open-next/assets"
-  binding = "ASSETS"
+name = "personal-blog"
+main = ".open-next/worker.js"
+compatibility_date = "2025-03-25"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+TEAM_DOMAIN = "guilhermealmeida.cloudflareaccess.com"
+POLICY_AUD = "f0214ea7a423b36bcb353cd11d6a775041065ba7caaa89541c290f09311118af,6210ff7b68e9a0f719243f2bdc0bee7f81281812aab808b168fd3febf7705dcf"
+
+[assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "personal-blog"
+database_id = "33d9d4a0-060b-42d3-89f3-52b021d5cf5d"

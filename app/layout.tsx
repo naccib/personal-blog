@@ -1,58 +1,44 @@
 import type { Metadata, Viewport } from 'next'
-import { Geist, Geist_Mono } from 'next/font/google'
+import localFont from 'next/font/local'
 import './globals.css'
-import { Header } from './header'
-import { Footer } from './footer'
-import { ThemeProvider } from 'next-themes'
+
+const display = localFont({
+  src: [
+    { path: './fonts/fraunces-normal-300-700.woff2', weight: '300 700', style: 'normal' },
+    { path: './fonts/fraunces-italic-300-700.woff2', weight: '300 700', style: 'italic' },
+  ],
+  variable: '--font-display',
+  display: 'swap',
+  fallback: ['Fraunces', 'Georgia', 'serif'],
+})
+
+const serif = localFont({
+  src: [
+    { path: './fonts/source-serif-4-normal-200-600.woff2', weight: '200 600', style: 'normal' },
+    { path: './fonts/source-serif-4-italic-200-600.woff2', weight: '200 600', style: 'italic' },
+  ],
+  variable: '--font-serif',
+  display: 'swap',
+  fallback: ['Source Serif 4', 'Georgia', 'Times New Roman', 'serif'],
+})
+
+export const metadata: Metadata = {
+  metadataBase: new URL('https://galmeida.uk'),
+  title: { default: 'Guilherme Almeida', template: '%s — Guilherme Almeida' },
+  description:
+    'Guilherme Almeida: medical doctor and developer working in medical AI — cardiac imaging, DICOM SR, HL7, and evaluation.',
+}
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#ffffff',
+  themeColor: '#fbf9f3',
 }
 
-export const metadata: Metadata = {
-  title: 'Guilherme Almeida',
-  description:
-    'Personal website of Guilherme Almeida, a medical student and developer.',
-}
-
-const geist = Geist({
-  variable: '--font-geist',
-  subsets: ['latin'],
-})
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
-})
-
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode
-}>) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body
-        className={`${geist.variable} ${geistMono.variable} bg-white tracking-tight antialiased dark:bg-zinc-950`}
-      >
-        <ThemeProvider
-          enableSystem={true}
-          attribute="class"
-          storageKey="theme"
-          defaultTheme="system"
-        >
-          <div className="flex min-h-screen w-full flex-col font-[family-name:var(--font-inter-tight)]">
-            {/* There used to be a mx-auto here */}
-            <div className="relative mx-auto w-full max-w-screen-sm flex-1 px-4 pt-20">
-              <Header />
-              {children}
-              <Footer />
-            </div>
-          </div>
-        </ThemeProvider>
-      </body>
+    <html lang="en-GB" className={`${display.variable} ${serif.variable}`}>
+      <body>{children}</body>
     </html>
   )
 }

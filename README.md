@@ -1,40 +1,64 @@
-<img src="/public/cover.jpg" alt="Cover image representing Nim, a personal website template" width="100%" />
+# galmeida.uk
 
-Nim is a free and open-source personal website template built with Next.js 15, React 19, Tailwind CSS v4, and Motion. Designed for developers, designers, and founders, it combines minimalism with delightful animated components powered by [Motion-Primitives](https://motion-primitives.com).
+Personal site: landing page, blog, CV and an Access-gated review studio. Next.js (App Router) on Cloudflare Workers via OpenNext; posts, revisions and review threads live in D1.
 
-Live demo: [https://nim-fawn.vercel.app](https://nim-fawn.vercel.app)
+## Pages
 
-## Features
+| Route | What |
+|---|---|
+| `/` | Landing (v1 design). *Latest* reads the newest published post from D1. |
+| `/blog` | Post index — date, title, summary. |
+| `/blog/[slug]` | Published post; serves the `rendered_html` snapshot stored on the published revision. |
+| `/cv` | HTML CV with a Download PDF link (`/cv.pdf`). |
+| `/studio`, `/studio/[slug]` | Review studio (Cloudflare Access). |
+| `/api/*` | Studio/agent API (Cloudflare Access). |
+| `/minigram` | 301 → `/` |
 
-- Minimal one-page portfolio layout.
-- Blog support with MDX.
-- Responsive and accessible design.
-- Easy to use
-- [Motion-Primitives](https://motion-primitives.com) for animated components.
-
-## Getting Started
-
-For detailed setup instructions, refer to the [Installation Guide](./INSTALLATION.md).
+## Local development
 
 ```bash
-git clone https://github.com/ibelick/nim.git
-cd nim
-npm install
+npm install --legacy-peer-deps
+npx wrangler d1 execute DB --local --file=migrations/0001_init.sql
+node scripts/seed.mjs | npx wrangler d1 execute DB --local --file=/dev/stdin
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`next.config.mjs` calls `initOpenNextCloudflareForDev()`, so the D1 binding works in `next dev`. Without Access env vars configured, `/studio` and `/api/*` are open in development and closed in production.
 
-## Contributing
+Deploy: `npm run deploy` (OpenNext build + `wrangler deploy`).
 
-Contributions are welcome! Feel free to open issues or submit pull requests to improve Nim.
+## D1
 
-## Deployment
+Database `personal-blog` (id in `wrangler.toml`). Tables: `posts`, `revisions` (immutable MDX snapshots + `rendered_html`), `threads` (text-quote anchors), `messages`. Migration in `migrations/0001_init.sql`.
 
-You can deploy your site to any hosting platform that supports Next.js. For the easiest deployment experience, consider using Vercel:
+`scripts/seed.mjs` compiles the legacy MDX (`content-src/`) with the real MDX compiler, renders it to HTML and emits SQL.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fibelick%2Fnim&env=NEXT_PUBLIC_SITE_URL&project-name=nim&repository-name=nim&redirect-url=https%3A%2F%2Ftwitter.com%2Fibelick&demo-title=Nim&demo-description=Nim%20is%20a%20free%20and%20open-source%20minimal%20personal%20website%20template%20built%20with%20Next.js%2015%2C%20React%2019%2C%20and%20Motion-Primitives.&demo-url=https%3A%2F%2Fnim.vercel.app&demo-image=https%3A%2F%2Fraw.githubusercontent.com%2Fibelick%2Fnim%2Frefs%2Fheads%2Fmain%2F.github%2Fassets%2Freadme.png&teamSlug=ibelick)
+## Studio and agent API
 
-## About
+Cloudflare Access protects `galmeida.uk/studio` (the owner's email) and `galmeida.uk/api` (owner's email + a service token for agents). The Worker verifies `Cf-Access-Jwt-Assertion` against the Access team JWKS and the two app AUD tags listed in `POLICY_AUD` (`TEAM_DOMAIN`, `POLICY_AUD` are plain vars in `wrangler.toml`).
 
-Nim is designed to make personal branding effortless and beautiful. If you enjoy it, consider sharing it and exploring [Motion-Primitives Pro](https://pro.motion-primitives.com/).
+Studio behaviour:
+
+- Left: MDX source. Right: preview compiled in the browser with the same compiler/components as publishing.
+- Select text in the preview → comment; threads are anchored by quote + context and highlighted.
+- Editing and "Save revision" inserts an immutable revision. "Diff" shows a word diff against any earlier revision; "Load" restores one into the editor.
+- "Publish" stores the preview HTML on the revision and points the post at it. No rebuild.
+
+Agent API (send `CF-Access-Client-Id` / `CF-Access-Client-Secret` headers):
+
+```
+GET    /api/posts                          list posts with open-thread counts
+POST   /api/posts                          {title, content?, slug?, date?} → new draft
+GET    /api/posts/:slug                    current revision + revisions + threads
+POST   /api/posts/:slug/revisions          {parent_id, title, summary, date, content, message, resolves[]}
+POST   /api/posts/:slug/threads            {revision_id, quote, prefix, suffix, body}
+POST   /api/posts/:slug/publish            {revision_id, rendered_html, title, summary, date}
+POST   /api/threads/:id/messages           {body}
+PATCH  /api/threads/:id                    {status: open|addressed|resolved|stale}
+```
+
+A `POST .../revisions` with `resolves: [threadId]` marks those threads `addressed`; the owner resolves them in the studio.
+
+## Fonts
+
+Fraunces and Source Serif 4, self-hosted in `app/fonts/` (latin subsets, woff2) and loaded with `next/font/local`.
