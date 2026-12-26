@@ -461,3 +461,16 @@ a:hover{text-decoration-color:var(--accent);color:var(--accent)}
 @media (prefers-reduced-motion: reduce){
   .fscene .fscene-txt,.fscene .fscene-vis,.fs-bt i,.fs-pkt{animation:none !important;opacity:1 !important;transform:none !important}
 }
+
+/* flow scenes: pin the stage while the beat plays (desktop, enough height) */
+@supports (animation-timeline: view()){
+  @media (min-width:861px) and (min-height:680px){
+    .fscene:not(.fscene-screen){height:160vh;min-height:0;display:block;padding:0;view-timeline-name:--fs;view-timeline-axis:block}
+    .fscene:not(.fscene-screen) .fscene-in{position:sticky;top:0;height:100vh;align-content:center;padding:10vh clamp(22px,6vw,72px);margin:0 auto}
+    .fscene-message:not(.fscene-screen) .fscene-in{width:min(940px,100%)}
+    .fscene:not(.fscene-screen) .fscene-txt{animation-timeline:--fs;animation-range:contain 0% contain 22%}
+    .fscene:not(.fscene-screen) .fscene-vis{animation-timeline:--fs;animation-range:contain 10% contain 60%}
+    .fscene:not(.fscene-screen) .fs-bt i{animation-timeline:--fs;animation-range:contain 25% contain 85%}
+    .fscene:not(.fscene-screen) .fs-pkt{animation-timeline:--fs;animation-range:contain 15% contain 95%}
+  }
+}
