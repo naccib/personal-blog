@@ -2,8 +2,10 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { SiteHeader, SiteFoot } from '@/components/site-header'
+import { JsonLd } from '@/components/json-ld'
 import { getPublished } from '@/lib/repo'
 import { formatDate } from '@/lib/format'
+import { SITE } from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,7 +15,27 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const post = await getPublished(slug).catch(() => null)
   if (!post) return { title: 'Not found' }
-  return { title: post.title, description: post.summary }
+  const url = `/blog/${slug}`
+  const published = post.date || post.created_at
+  const description = post.summary || `A post by Guilherme Almeida, published ${formatDate(published)}.`
+  return {
+    title: post.title,
+    description,
+    alternates: { canonical: url },
+    authors: [{ name: 'Guilherme Almeida', url: SITE }],
+    openGraph: {
+      type: 'article',
+      siteName: 'Guilherme Almeida',
+      locale: 'en_GB',
+      url,
+      title: post.title,
+      description,
+      publishedTime: published,
+      authors: ['Guilherme Almeida'],
+      images: [{ url: '/og.png', width: 1200, height: 630, alt: post.title }],
+    },
+    twitter: { card: 'summary_large_image', title: post.title, description, images: ['/og.png'] },
+  }
 }
 
 export default async function PostPage({ params }: Props) {
@@ -22,8 +44,27 @@ export default async function PostPage({ params }: Props) {
   if (!post) notFound()
 
   const html = post.rendered_html || ''
+  const canonical = `${SITE}/blog/${slug}`
+  const published = post.date || post.created_at
   return (
     <div className="wrap">
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'BlogPosting',
+          headline: post.title,
+          description: post.summary || undefined,
+          datePublished: published,
+          dateModified: post.created_at || published,
+          inLanguage: 'en-GB',
+          url: canonical,
+          mainEntityOfPage: { '@type': 'WebPage', '@id': canonical },
+          image: [`${SITE}/og.png`],
+          author: { '@type': 'Person', '@id': `${SITE}/#person`, name: 'Guilherme Almeida', url: SITE },
+          publisher: { '@type': 'Person', '@id': `${SITE}/#person`, name: 'Guilherme Almeida', url: SITE },
+          isPartOf: { '@type': 'Blog', '@id': `${SITE}/blog#blog`, name: 'Guilherme Almeida — Blog', url: `${SITE}/blog` },
+        }}
+      />
       <SiteHeader current="blog" />
       <article>
         <header className="post-head">

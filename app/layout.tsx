@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import localFont from 'next/font/local'
 import './globals.css'
+import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from '@/lib/seo'
 
 const display = localFont({
   src: [
@@ -24,9 +25,27 @@ const serif = localFont({
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://galmeida.uk'),
-  title: { default: 'Guilherme Almeida', template: '%s — Guilherme Almeida' },
-  description:
-    'Guilherme Almeida: medical doctor and developer working in medical AI — cardiac imaging, DICOM SR, HL7, and evaluation.',
+  title: { default: SITE_TITLE, template: '%s — Guilherme Almeida' },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  authors: [{ name: SITE_NAME, url: 'https://galmeida.uk' }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  openGraph: {
+    type: 'website',
+    siteName: SITE_NAME,
+    locale: 'en_GB',
+    url: 'https://galmeida.uk',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [OG_IMAGE],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [OG_IMAGE.url],
+  },
 }
 
 export const viewport: Viewport = {

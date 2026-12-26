@@ -1,12 +1,30 @@
+import type { Metadata } from 'next'
 import { SiteHeader } from '@/components/site-header'
+import { JsonLd } from '@/components/json-ld'
 import { latestPublished } from '@/lib/repo'
+import { OG_IMAGE, PERSON, SITE, SITE_DESCRIPTION, SITE_NAME, WEBSITE, ogBase } from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata: Metadata = {
+  alternates: { canonical: 'https://galmeida.uk/' },
+  openGraph: ogBase({ type: 'profile', url: '/', title: 'Guilherme Almeida', description: SITE_DESCRIPTION }),
+  twitter: { card: 'summary_large_image', title: 'Guilherme Almeida', description: SITE_DESCRIPTION, images: [OG_IMAGE.url] },
+}
 
 export default async function Home() {
   const latest = await latestPublished().catch(() => null)
   return (
     <div className="wrap">
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@graph': [
+            { ...WEBSITE, description: SITE_DESCRIPTION, publisher: { '@id': `${SITE}/#person` }, name: SITE_NAME },
+            { ...PERSON, image: `${SITE}/og.png` },
+          ],
+        }}
+      />
       <SiteHeader current="about" />
       <main>
         <h1>

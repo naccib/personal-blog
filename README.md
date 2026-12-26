@@ -64,6 +64,13 @@ PATCH  /api/threads/:id                    {status: open|addressed|resolved|stal
 
 A `POST .../revisions` with `resolves: [threadId]` marks those threads `addressed`; the owner resolves them in the studio.
 
+## SEO
+
+- `lib/seo.ts` holds the canonical site name/description/OG image and JSON-LD Person/WebSite objects.
+- Every page sets its own canonical, Open Graph and Twitter metadata; post pages emit `og:type=article` with `publishedTime` and a `BlogPosting` JSON-LD block; the home page emits `WebSite` + `Person` JSON-LD; the blog index emits `CollectionPage`.
+- `public/og.png` is the 1200×630 share card (source in `scripts/og.html`; re-render with headless Chromium if the copy changes).
+- `app/not-found.tsx` is the styled 404; `app/sitemap.ts` lists published posts; `app/robots.ts` disallows `/studio` and `/api/`. `www.galmeida.uk` 301s to the apex via a Cloudflare redirect rule.
+
 ## Fonts
 
 Fraunces and Source Serif 4, self-hosted in `app/fonts/` (latin subsets, woff2) and loaded with `next/font/local`.

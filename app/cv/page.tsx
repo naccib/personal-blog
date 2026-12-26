@@ -3,7 +3,18 @@ import { SiteHeader, SiteFoot } from '@/components/site-header'
 
 export const metadata: Metadata = {
   title: 'CV',
-  description: 'Guilherme Almeida — physician, software engineer, clinical AI.',
+  description: 'Guilherme Almeida — physician, software engineer, clinical AI: education, publications, presentations and experience.',
+  alternates: { canonical: '/cv' },
+  openGraph: {
+    type: 'profile',
+    siteName: 'Guilherme Almeida',
+    locale: 'en_GB',
+    url: '/cv',
+    title: 'CV — Guilherme Almeida',
+    description: 'Physician, software engineer, clinical AI.',
+    images: [{ url: '/og.png', width: 1200, height: 630, alt: 'Guilherme Almeida — CV' }],
+  },
+  twitter: { card: 'summary_large_image', title: 'CV — Guilherme Almeida', description: 'Physician, software engineer, clinical AI.', images: ['/og.png'] },
 }
 
 export default function CVPage() {
