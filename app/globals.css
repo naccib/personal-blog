@@ -68,6 +68,11 @@ a:hover{text-decoration-color:var(--accent);color:var(--accent)}
 .post-body li{margin-bottom:.35em}
 .post-body blockquote{margin:1.4em 0;padding-left:1.1em;border-left:2px solid var(--rule);color:var(--muted);font-style:italic}
 .post-body hr{border:0;border-top:1px solid var(--rule);margin:2.2em 0}
+.post-body table{width:100%;border-collapse:collapse;margin:1.6em 0;font-size:15.5px;line-height:1.45;font-variant-numeric:tabular-nums}
+.post-body th,.post-body td{text-align:left;vertical-align:top;padding:6px 14px 6px 0;border-bottom:1px solid var(--rule)}
+.post-body th{font-weight:600}
+.post-body td:last-child,.post-body th:last-child{padding-right:0}
+.post-body table code{font-size:.85em}
 .post-body img{max-width:100%;height:auto;display:block}
 .post-body figure{margin:1.8em 0}
 .post-body figcaption{font-size:15px;line-height:1.45;color:var(--muted);font-style:italic;margin-top:8px;text-align:center}
