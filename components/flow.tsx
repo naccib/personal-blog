@@ -5,7 +5,7 @@ import React from 'react'
 // Everything animates with CSS scroll-driven animations (view()), so it works
 // in the static published HTML with no JavaScript.
 
-export type FlowKind = 'image' | 'model' | 'message' | 'send' | 'screen' | 'ack'
+export type FlowKind = 'lesion' | 'message' | 'send' | 'screen' | 'ack'
 
 const RANKING = [
   { label: 'Melanoma', prob: 92.7 },
@@ -28,32 +28,22 @@ const MESSAGE = [
 ]
 
 function Visual(kind: FlowKind) {
-  if (kind === 'image') {
+  if (kind === 'lesion') {
     return (
-      <div className="fs-image">
+      <div className="fs-lesion">
         <div className="fs-shot">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/blog/epic-hl7v2-derm/isic-0000002.jpg" alt="Dermoscopic image ISIC_0000002" />
+          <img src="/blog/epic-hl7v2-derm/isic-0000002.jpg" alt="Dermoscopic image of a lesion" />
         </div>
-        <div className="fs-kv">
-          <div><span>image</span><b>ISIC_0000002</b></div>
-          <div><span>type</span><b>dermoscopic</b></div>
-          <div><span>license</span><b>CC-0</b></div>
-          <div><span>clinical label</span><b>Melanoma, NOS</b></div>
+        <div className="fs-bars">
+          {RANKING.map((r, i) => (
+            <div key={r.label} className={`fs-bar${i === 0 ? ' is-top' : ''}`}>
+              <span className="fs-bl">{r.label}</span>
+              <span className="fs-bt"><i style={{ width: `${r.prob}%` }} /></span>
+              <span className="fs-bv">{r.prob.toFixed(1)}%</span>
+            </div>
+          ))}
         </div>
-      </div>
-    )
-  }
-  if (kind === 'model') {
-    return (
-      <div className="fs-bars">
-        {RANKING.map((r, i) => (
-          <div key={r.label} className={`fs-bar${i === 0 ? ' is-top' : ''}`}>
-            <span className="fs-bl">{r.label}</span>
-            <span className="fs-bt"><i style={{ width: `${r.prob}%` }} /></span>
-            <span className="fs-bv">{r.prob.toFixed(1)}%</span>
-          </div>
-        ))}
       </div>
     )
   }
