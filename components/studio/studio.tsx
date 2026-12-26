@@ -101,6 +101,12 @@ const PAPER_THEME = {
     { token: 'tag', foreground: 'a8502a' },
     { token: 'attribute.name', foreground: '6d6459' },
     { token: 'attribute.value', foreground: '3f5f45' },
+    { token: 'type.identifier', foreground: 'a8502a' },
+    { token: 'string.link', foreground: '3f5f45', fontStyle: 'underline' },
+    { token: 'variable.source', foreground: '3f5f45' },
+    { token: 'meta.content', foreground: '8a7f70' },
+    { token: 'delimiter.bracket', foreground: '8a7f70' },
+    { token: 'operator', foreground: '8a7f70' },
   ],
   colors: {
     'editor.background': '#fbf9f3',
@@ -129,6 +135,78 @@ const PAPER_THEME = {
   },
 }
 
+// MDX components defined in components/mdx-content.tsx, offered as completions in Markdown.
+const MDX_COMPONENTS = [
+  {
+    name: 'Cover',
+    detail: 'figure + image + optional caption',
+    snippet: 'src="$1" alt="$2" caption="$3" />',
+    props: ['src', 'alt', 'caption'],
+  },
+  {
+    name: 'Code',
+    detail: 'code block with filename',
+    snippet: 'code={$1} filename="$2" language="$3" />',
+    props: ['code', 'filename', 'language'],
+  },
+  {
+    name: 'CodeWithImage',
+    detail: 'image beside a code block',
+    snippet: 'image="$1" code={$2} filename="$3" display="$4" />',
+    props: ['image', 'code', 'filename', 'display'],
+  },
+]
+
+let completionsRegistered = false
+
+function registerMdxCompletions(monaco: Monaco) {
+  if (completionsRegistered) return
+  completionsRegistered = true
+  monaco.languages.registerCompletionItemProvider(['markdown', 'mdx'], {
+    triggerCharacters: ['<', ' '],
+    provideCompletionItems(model, position) {
+      const before = model.getLineContent(position.lineNumber).slice(0, position.column - 1)
+      const word = model.getWordUntilPosition(position)
+      const range = new monaco.Range(position.lineNumber, word.startColumn, position.lineNumber, position.column)
+
+      // inside a component tag's attributes: suggest the remaining props
+      const open = /<([A-Z][\w]*)(\s[^<>]*)?$/.exec(before)
+      if (open) {
+        const comp = MDX_COMPONENTS.find((c) => c.name === open[1])
+        if (!comp) return { suggestions: [] }
+        const used = open[2] || ''
+        return {
+          suggestions: comp.props
+            .filter((prop) => !new RegExp(`\\b${prop}\\s*=`).test(used))
+            .map((prop) => ({
+              label: prop,
+              kind: monaco.languages.CompletionItemKind.Property,
+              detail: comp.name,
+              insertText: `${prop}="$0"`,
+              insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+              range,
+            })),
+        }
+      }
+
+      // after `<`: the component names
+      if (/<[A-Za-z]*$/.test(before)) {
+        return {
+          suggestions: MDX_COMPONENTS.map((c) => ({
+            label: c.name,
+            kind: monaco.languages.CompletionItemKind.Class,
+            detail: c.detail,
+            insertText: `${c.name} ${c.snippet}`,
+            insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+            range,
+          })),
+        }
+      }
+      return { suggestions: [] }
+    },
+  })
+}
+
 const EDITOR_OPTIONS: NonNullable<React.ComponentProps<typeof Editor>['options']> = {
   fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
   fontSize: 14.5,
@@ -137,10 +215,13 @@ const EDITOR_OPTIONS: NonNullable<React.ComponentProps<typeof Editor>['options']
   wrappingIndent: 'same',
   minimap: { enabled: false },
   scrollBeyondLastLine: false,
-  smoothScrolling: true,
+  smoothScrolling: false,
   renderLineHighlight: 'all',
-  cursorBlinking: 'smooth',
-  cursorSmoothCaretAnimation: 'on',
+  cursorBlinking: 'blink',
+  cursorSmoothCaretAnimation: 'off',
+  quickSuggestions: { other: true, comments: false, strings: false },
+  wordBasedSuggestions: 'off',
+  suggestOnTriggerCharacters: true,
   padding: { top: 16, bottom: 32 },
   glyphMargin: true,
   lineNumbersMinChars: 3,
@@ -263,6 +344,7 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
     editorRef.current = editor
     monacoRef.current = monaco
 
+    registerMdxCompletions(monaco)
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => saveRef.current())
     editor.addAction({
       id: 'studio-add-comment',
@@ -528,7 +610,7 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
           <div className="st-editor-wrap">
             <Editor
               value={content}
-              language="markdown"
+              language="mdx"
               theme="paper"
               beforeMount={(monaco) => monaco.editor.defineTheme('paper', PAPER_THEME as never)}
               onMount={handleMount}

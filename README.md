@@ -31,7 +31,9 @@ Deploy: `npm run deploy` (OpenNext build + `wrangler deploy`).
 
 Database `personal-blog` (id in `wrangler.toml`). Tables: `posts`, `revisions` (immutable MDX snapshots + `rendered_html`), `threads` (text-quote anchors), `messages`. Migration in `migrations/0001_init.sql`.
 
-`scripts/seed.mjs` compiles the legacy MDX (`content-src/`) with the real MDX compiler, renders it to HTML and emits SQL.
+`scripts/seed.mjs` compiles the legacy MDX (`content-src/`) with the real MDX compiler, renders it to HTML and emits SQL. `node scripts/seed.mjs --update` emits an `UPDATE revisions SET rendered_html …` statement for the published post instead (refresh the stored HTML without touching posts or threads).
+
+Rendered code: fenced blocks are highlighted by `rehype-highlight` at compile time; the `Code` and `CodeWithImage` components highlight their code with highlight.js (language inferred from `filename`), both in preview and in the stored HTML.
 
 ## Studio and agent API
 
@@ -39,7 +41,8 @@ Cloudflare Access protects `galmeida.uk/studio` (the owner's email) and `galmeid
 
 Studio behaviour (a writing room built around Monaco):
 
-- The MDX source is the main surface: Monaco with a warm "paper" theme, Markdown highlighting, word wrap, find/replace.
+- The MDX source is the main surface: Monaco with a warm "paper" theme, Monaco's embedded **MDX grammar** (JSX tags, embedded JS, fences; `basic-languages/mdx`), word wrap, find/replace.
+- Autocomplete: type `<` for the MDX components (`Cover`, `Code`, `CodeWithImage`) with prop snippets; inside a tag it offers the remaining props (`src`, `alt`, `caption`, `code`, `image`, `filename`, `display`, `language`).
 - Select text in the editor → a floating **Comment** button (or ⌘⇧M / right-click → *Add comment on selection*); threads are anchored by quote + context, tinted in the editor with a margin dot, and listed in the sidebar. Clicking a thread's quote is one click away via **Show**.
 - **Preview** toggles a right-hand pane compiled in the browser with the same MDX pipeline as publishing; text selected there can be commented on too.
 - **Save** (⌘S) inserts an immutable revision; the **History** tab lists revisions with *Diff to editor* (word diff) and *Load*. **Publish** saves first if needed, compiles to HTML and points the post at it. No rebuild.

@@ -14,9 +14,11 @@ fs.copyFileSync(path.join(src, 'loader.js'), path.join(dst, 'loader.js'))
 for (const dir of ['editor', 'base']) {
   fs.cpSync(path.join(src, dir), path.join(dst, dir), { recursive: true })
 }
-fs.mkdirSync(path.join(dst, 'basic-languages/markdown'), { recursive: true })
-fs.copyFileSync(
-  path.join(src, 'basic-languages/markdown/markdown.js'),
-  path.join(dst, 'basic-languages/markdown/markdown.js'),
-)
+for (const lang of ['markdown', 'mdx', 'javascript', 'typescript', 'yaml', 'python', 'shell']) {
+  fs.mkdirSync(path.join(dst, `basic-languages/${lang}`), { recursive: true })
+  fs.copyFileSync(
+    path.join(src, `basic-languages/${lang}/${lang}.js`),
+    path.join(dst, `basic-languages/${lang}/${lang}.js`),
+  )
+}
 console.log('monaco copied to public/monaco/vs')

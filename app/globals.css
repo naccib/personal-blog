@@ -86,6 +86,11 @@ a:hover{text-decoration-color:var(--accent);color:var(--accent)}
 .hljs-string,.hljs-attr,.hljs-regexp{color:#3f5f45}
 .hljs-number,.hljs-built_in{color:#4a4f86}
 .hljs-title,.hljs-name,.hljs-function{color:#2f3f55}
+.hljs-variable,.hljs-template-variable,.hljs-params{color:#3a342d}
+.hljs-meta,.hljs-punctuation,.hljs-operator{color:#8a7f70}
+.hljs-section,.hljs-selector-id{color:#2f3f55;font-weight:600}
+.hljs-deletion{background:#f6dcd3}
+.hljs-addition{background:#dcebd9}
 .post-foot{margin-top:2.6em;padding-top:16px;border-top:1px solid var(--rule);display:flex;flex-wrap:wrap;gap:6px 22px;font-size:11.5px;letter-spacing:.17em;text-transform:uppercase;font-weight:500}
 .post-foot a{text-decoration:none;color:var(--muted)}
 .post-foot a:hover{color:var(--accent)}
