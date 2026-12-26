@@ -14,15 +14,14 @@ export default async function Home() {
         </h1>
 
         <p>
-          I am a medical doctor and a developer. I trained in medicine, moved into software, and now work in medical AI
-          where the two meet. The clinical habit stayed: make a claim, show the mechanism, check the evidence, name
-          where it stops being true.
+          I am a medical doctor and a developer. I trained in medicine, moved into software, and now work in medical AI,
+          where the two meet.
         </p>
 
         <p>
           My work is cardiac imaging and getting diagnostic AI into the systems hospitals already run: DICOM SR, HL7,
-          and the workflows around them. Building the model is half of it. The other half is evaluation, because if a
-          diagnostic tool cannot be checked it should not come near patients.
+          and the workflows around them. Building the model is a small part of it. Then comes validation, then the
+          product, then integration, which is where most of the work and most of the risk sits.
         </p>
 
         <p>
