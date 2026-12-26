@@ -1,41 +1,41 @@
 import React from 'react'
 
 // --- ER7 anatomy -----------------------------------------------------------
-// One PID segment is the main piece; a few callouts on the line itself:
-// the segment name, the first pipe (field separator) and the first caret
-// (component separator). Empty fields are shown as a dot.
+// The segment is one unbroken string. Three labels sit above it and point at
+// the characters with elbow leaders (vertical drop, horizontal run, arrowhead).
+// Positions are in ch, so they line up with a monospaced line by construction.
+
+const ER7 = 'PID|1||EPI-000124^^^HMRN^MR||TESTPATIENT^JOHN'
+
+type Ann = { label: string; left: number; target: number; straight?: boolean }
+
+const ANNOTATIONS: Ann[] = [
+  { label: 'segment', left: 1.5, target: 1.5, straight: true },
+  { label: 'field separator', left: 6.5, target: 3.5 },
+  { label: 'component separator', left: 20.5, target: 17.5 },
+]
 
 export function Er7Anatomy() {
   return (
     <figure className="er7">
       <div className="er7-scroll">
-        <div className="er7-line">
-          <span className="e7 e7-seg">
-            <span className="e7-ring">PID</span>
-            <span className="e7-lab down">segment</span>
-          </span>
-          <span className="e7 e7-ann">
-            <span className="e7-ring">|</span>
-            <span className="e7-lab up">field separator</span>
-          </span>
-          <span className="e7">1</span>
-          <span className="e7 e7-p">|</span>
-          <span className="e7 e7-empty">·</span>
-          <span className="e7 e7-p">|</span>
-          <span className="e7">
-            EPI-000124
-            <span className="e7 e7-ann e7-c">
-              <span className="e7-ring">^</span>
-              <span className="e7-lab down">component separator</span>
-            </span>
-            <span className="e7 e7-p">^^</span>HMRN<span className="e7 e7-p">^</span>MR
-          </span>
-          <span className="e7 e7-p">|</span>
-          <span className="e7 e7-empty">·</span>
-          <span className="e7 e7-p">|</span>
-          <span className="e7">
-            TESTPATIENT<span className="e7 e7-p">^</span>JOHN
-          </span>
+        <div className="er7-inner">
+          {ANNOTATIONS.map((a) => {
+            const left = Math.min(a.left, a.target)
+            const width = Math.abs(a.left - a.target)
+            const head = a.straight ? 'd' : a.left > a.target ? 'l' : 'r'
+            return (
+              <React.Fragment key={a.label}>
+                <span className="er7-lab" style={{ left: `${a.left}ch`, transform: a.straight ? 'translateX(-50%)' : undefined }}>
+                  <em>{a.label}</em>
+                </span>
+                <span className="er7-drop" style={{ left: `${a.left}ch` }} />
+                {a.straight ? null : <span className="er7-run" style={{ left: `${left}ch`, width: `${width}ch` }} />}
+                <span className={`er7-head er7-head-${head}`} style={{ left: `${a.target}ch` }} />
+              </React.Fragment>
+            )
+          })}
+          <code className="er7-code">{ER7}</code>
         </div>
       </div>
       <figcaption>
@@ -68,7 +68,7 @@ export function Hl7Flow() {
         <div className="hf-stage">
           <div className="hf-head">
             <span>HL7 v2 flow</span>
-            <span>scroll to play</span>
+            <span>six messages</span>
           </div>
           <ol className="hf-script">
             {SCRIPT.map((l, i) => (

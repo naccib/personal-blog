@@ -305,17 +305,17 @@ a:hover{text-decoration-color:var(--accent);color:var(--accent)}
 
 /* ---------------------------------------------------------------- ER7 anatomy */
 .er7{margin:2.2em 0}
-.er7-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;padding:46px 8px 50px}
-.er7-line{display:flex;align-items:center;justify-content:center;min-width:max-content;font-family:var(--mono);font-size:19px;line-height:1.2}
-.e7{position:relative;display:inline-flex;align-items:center;white-space:nowrap}
-.e7-p{color:var(--muted)}
-.e7-empty{color:var(--rule);padding:0 .2em}
-.e7-ring{display:inline-grid;place-items:center;width:2.05em;height:2.05em;border-radius:50%;border:1.5px solid var(--accent);color:var(--accent);font-size:.86em;margin:0 .14em;background:#fffdf8;line-height:1}
-.e7-seg .e7-ring{border-color:var(--ink);background:var(--ink);color:var(--paper);font-size:.68em;letter-spacing:.05em;font-weight:700}
-.e7-c .e7-ring{border-color:var(--good);color:var(--good)}
-.e7-lab{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:var(--serif);font-size:12.5px;font-style:italic;color:var(--muted);letter-spacing:0}
-.e7-lab.up{bottom:calc(100% + 6px)}
-.e7-lab.down{top:calc(100% + 6px)}
+.er7-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;padding:4px 6px 8px}
+.er7-inner{position:relative;display:inline-block;padding-top:82px;font-family:var(--mono);font-size:19px;line-height:1.5}
+.er7-code{display:block;white-space:pre;color:var(--ink)}
+.er7-lab{position:absolute;top:0;white-space:nowrap;line-height:1.1}
+.er7-lab em{font-family:var(--serif);font-style:italic;font-size:12.5px;color:var(--muted)}
+.er7-drop{position:absolute;top:20px;height:52px;width:0;border-left:1.5px solid var(--muted)}
+.er7-run{position:absolute;top:71px;height:0;border-bottom:1.5px solid var(--muted)}
+.er7-head{position:absolute;top:70px;width:0;height:0}
+.er7-head-d{border-left:5px solid transparent;border-right:5px solid transparent;border-top:7px solid var(--muted);transform:translateX(-5px)}
+.er7-head-l{border-top:5px solid transparent;border-bottom:5px solid transparent;border-right:7px solid var(--muted)}
+.er7-head-r{border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:7px solid var(--muted);transform:translateX(-7px)}
 
 /* ---------------------------------------------------------------- HL7 flow */
 .hl7flow{margin:2.2em 0}
@@ -334,28 +334,14 @@ a:hover{text-decoration-color:var(--accent);color:var(--accent)}
 .hf-key{font-family:var(--mono);font-size:11px;color:var(--muted)}
 
 @supports (animation-timeline: view()){
-  .hl7flow .hf-anim{display:block;height:320vh;view-timeline-name:--hf;view-timeline-axis:block}
+  .hl7flow .hf-anim{display:block}
   .hl7flow .hf-static{display:none}
-  .hf-stage{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;justify-content:center;padding:0 0 6vh}
-  .hf-row{opacity:0;animation:hf-r linear both;animation-timeline:--hf;animation-range:contain 0% contain 100%}
-  .hf-row1{animation-name:hf-r1}
-  .hf-row2{animation-name:hf-r2}
-  .hf-row3{animation-name:hf-r3}
-  .hf-row4{animation-name:hf-r4}
-  .hf-row5{animation-name:hf-r5}
-  .hf-row6{animation-name:hf-r6}
+  .hf-row{opacity:0;animation:hf-in linear both;animation-timeline:view();animation-range:entry 15% entry 85%}
 }
-
-@keyframes hf-r{0%{opacity:0}100%{opacity:1}}
-@keyframes hf-r1{0%{opacity:0;transform:translateY(6px)}5%{opacity:1;transform:none}100%{opacity:1;transform:none}}
-@keyframes hf-r2{0%,20%{opacity:0;transform:translateY(6px)}24%{opacity:1;transform:none}100%{opacity:1;transform:none}}
-@keyframes hf-r3{0%,36%{opacity:0;transform:translateY(6px)}40%{opacity:1;transform:none}100%{opacity:1;transform:none}}
-@keyframes hf-r4{0%,52%{opacity:0;transform:translateY(6px)}56%{opacity:1;transform:none}100%{opacity:1;transform:none}}
-@keyframes hf-r5{0%,68%{opacity:0;transform:translateY(6px)}72%{opacity:1;transform:none}100%{opacity:1;transform:none}}
-@keyframes hf-r6{0%,84%{opacity:0;transform:translateY(6px)}88%{opacity:1;transform:none}100%{opacity:1;transform:none}}
+@keyframes hf-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
 @media (max-width:640px){
-  .er7-line{font-size:16px}
+  .er7-inner{font-size:16px}
   .hf-row{grid-template-columns:1fr;gap:2px}
   .hf-say{font-size:16px}
 }
