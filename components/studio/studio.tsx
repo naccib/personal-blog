@@ -187,6 +187,18 @@ const MDX_COMPONENTS = [
     snippet: ' />',
     props: [],
   },
+  {
+    name: 'Vignette',
+    detail: 'live mock Epic: Results Review screen + OBX editor',
+    snippet: ' />',
+    props: [],
+  },
+  {
+    name: 'FlowScene',
+    detail: 'full-screen flow scene (kind, step, title; prose as children)',
+    snippet: 'kind="$1" step="$2" title="$3">\n\n$0\n\n</FlowScene>',
+    props: ['kind', 'step', 'title'],
+  },
 ]
 
 let completionsRegistered = false
