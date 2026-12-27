@@ -2,7 +2,7 @@ import React from 'react'
 import { Er7Anatomy, Hl7Flow } from './hl7-anim'
 import { Vignette } from './vignette'
 import { FlowScene } from './flow'
-import { DocPile, Staircase, Drift } from './doc-anim'
+import { DocPile, Staircase, BuildGate } from './doc-anim'
 import hljs from 'highlight.js/lib/core'
 import python from 'highlight.js/lib/languages/python'
 import typescript from 'highlight.js/lib/languages/typescript'
@@ -104,4 +104,4 @@ export function CodeWithImage({
   )
 }
 
-export const mdxComponents = { Cover, Code, CodeWithImage, Er7Anatomy, Hl7Flow, Vignette, FlowScene, DocPile, Staircase, Drift }
+export const mdxComponents = { Cover, Code, CodeWithImage, Er7Anatomy, Hl7Flow, Vignette, FlowScene, DocPile, Staircase, BuildGate }

@@ -130,21 +130,41 @@ export function Staircase() {
   )
 }
 
-export function Drift() {
+const TERM: { t?: string; c?: string; hr?: boolean }[] = [
+  { t: '$ git commit -m "warn when a measurement is missing"', c: 'cmd' },
+  { t: ' app/report.ts         +3 \u22121', c: 'add' },
+  { t: ' docs/REQ-042.md       +1', c: 'dim' },
+  { t: ' docs/RISK-042.md      +1', c: 'dim' },
+  { t: ' tests/test_042.py     +6', c: 'dim' },
+  { t: ' traceability  REQ-042 \u00b7 RISK-042 \u00b7 TEST-042   ok', c: 'ok' },
+  { t: ' build  \u2714 allowed', c: 'ok' },
+  { hr: true },
+  { t: '$ git commit -m "tune the threshold"', c: 'cmd' },
+  { t: ' app/report.ts         +1 \u22121', c: 'add' },
+  { t: ' docs/                 nothing changed', c: 'del' },
+  { t: ' traceability  REQ-041 has no covering test', c: 'bad' },
+  { t: ' build  \u2716 blocked', c: 'badbig' },
+]
+
+export function BuildGate() {
   return (
-    <figure className="da da-dr">
-      <div className="da-stage">
-        <div className="da-dr-wrap">
-          <div className="da-dr-lab">the software</div>
-          <div className="da-dr-line">
-            <span className="da-dr-bar da-dr-code" style={rng('entry 55%', 'contain 22%') as React.CSSProperties} />
+    <figure className="da da-bg">
+      <div className="da-stage da-bg-stage">
+        <div className="da-term">
+          <div className="da-tbar">
+            <span>build</span>
+            <span>traceability</span>
           </div>
-          <div className="da-dr-lab">the documentation</div>
-          <div className="da-dr-line">
-            <span className="da-dr-bar da-dr-docs" style={rng('entry 55%', 'contain 40%') as React.CSSProperties} />
-            <span className="da-dr-gap" style={rng('contain 30%', 'contain 46%') as React.CSSProperties}>
-              <span>what the documents no longer describe</span>
-            </span>
+          <div className="da-tbody">
+            {TERM.map((l, i) =>
+              l.hr ? (
+                <div key={i} className="da-tsep" style={rng(`contain ${i * 2.4}%`, `contain ${i * 2.4 + 5}%`)} />
+              ) : (
+                <div key={i} className={`da-line ${l.c ?? ''}`} style={rng(`contain ${i * 2.4}%`, `contain ${i * 2.4 + 5}%`)}>
+                  {l.t}
+                </div>
+              ),
+            )}
           </div>
         </div>
       </div>

@@ -501,28 +501,32 @@ a:hover{text-decoration-color:var(--accent);color:var(--accent)}
 .da-st text{font-family:var(--serif);font-size:11px;fill:var(--ink)}
 .da-lnk{fill:none;stroke:var(--ink);stroke-width:1.1}
 .da-lp{fill:none;stroke:var(--accent);stroke-width:1.4}
-.da-dr{view-timeline-name:--dr;view-timeline-axis:block}
-.da-dr-wrap{padding:4px 2px 2px}
-.da-dr-lab{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-.da-dr-line{position:relative;height:6px;background:#ece5d5;border-radius:3px;margin:6px 0 20px}
-.da-dr-bar{position:absolute;left:0;top:0;bottom:0;border-radius:3px;width:0;transform-origin:left center}
-.da-dr-code{width:100%;background:rgba(34,31,27,.58)}
-.da-dr-docs{width:54%;background:transparent;border:1px solid rgba(168,80,42,.5)}
-.da-dr-gap{position:absolute;left:54%;right:0;top:-4px;bottom:-4px;border-left:1px dashed rgba(168,80,42,.45);background:linear-gradient(90deg,rgba(168,80,42,.03),rgba(168,80,42,.08));border-radius:0 3px 3px 0}
-.da-dr-gap span{position:absolute;top:16px;left:50%;transform:translateX(-50%);font-size:12px;font-style:italic;color:var(--muted);white-space:nowrap}
+.da-bg{view-timeline-name:--bg;view-timeline-axis:block}
+.da-bg-stage{padding:0;overflow:hidden}
+.da-term{background:#1e1c19;border-radius:12px;overflow:hidden}
+.da-tbar{display:flex;justify-content:space-between;padding:8px 14px;background:#2a2723;color:#8d8477;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}
+.da-tbody{font-family:var(--mono);font-size:12px;line-height:1.78;color:#e8e1d4;padding:14px 16px 18px}
+.da-line{white-space:pre-wrap}
+.da-line.cmd{color:#fff}
+.da-line.add{color:#8fbf9a}
+.da-line.del{color:#d98a6a}
+.da-line.dim{color:#8d8477}
+.da-line.ok{color:#7fc08c}
+.da-line.bad{color:#e0734f}
+.da-line.badbig{color:#e0734f;font-size:13.5px;letter-spacing:.03em}
+.da-tsep{height:1px;background:#3a352f;margin:10px 0}
 @keyframes da-in{from{opacity:0;transform:translate(24px,0) rotate(var(--rot,0deg))}to{opacity:1;transform:translate(0,0) rotate(var(--rot,0deg))}}
 @keyframes da-odo{from{transform:translateY(0)}to{transform:translateY(-11.96em)}}
 @keyframes da-step{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @keyframes da-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 @keyframes da-fade{from{opacity:0}to{opacity:1}}
-@keyframes da-scale{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes da-linein{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
 @supports (animation-timeline: view()){
   .da-dp .da-card{opacity:0;animation:da-in linear both;animation-timeline:--dp}
   .da-dp .da-odo-strip{animation:da-odo linear both;animation-timeline:--dp;animation-range:entry 45% contain 50%}
   .da-st .da-step{opacity:0;animation:da-step linear both;animation-timeline:--st}
   .da-st .da-lnk,.da-st .da-lp{animation:da-draw linear both;animation-timeline:--st}
-  .da-dr .da-dr-bar{animation:da-scale linear both;animation-timeline:--dr}
-  .da-dr .da-dr-gap{opacity:0;animation:da-fade linear both;animation-timeline:--dr}
+  .da-bg .da-line,.da-bg .da-tsep{opacity:0;animation:da-linein linear both;animation-timeline:--bg}
 }
 @media (max-width:600px){
   .da-dp-cols{grid-template-columns:1fr;gap:14px}
@@ -530,5 +534,4 @@ a:hover{text-decoration-color:var(--accent);color:var(--accent)}
   .da-st-photo{flex-direction:row;align-items:center;gap:10px}
   .da-st-photo img{width:96px}
   .da-pile{height:340px}
-  .da-dr-gap span{white-space:normal;text-align:center;width:100%;left:0;transform:none;font-size:11.5px}
 }

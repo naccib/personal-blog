@@ -212,8 +212,8 @@ const MDX_COMPONENTS = [
     props: [],
   },
   {
-    name: 'Drift',
-    detail: 'software vs documentation drift bars',
+    name: 'BuildGate',
+    detail: 'terminal: the commit the traceability check blocks',
     snippet: ' />',
     props: [],
   },
