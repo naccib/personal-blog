@@ -56,7 +56,7 @@ export function DocPile() {
                 className="da-card"
                 style={
                   {
-                    ...rng('entry 70%', `contain ${8 + i * 6}%`),
+                    ...rng('entry 45%', `contain ${14 + i * 3}%`),
                     '--rot': `${((i % 5) - 2) * 1.1}deg`,
                     top: `${i * 26}px`,
                     left: `${(i % 3) * 4}px`,
@@ -77,50 +77,54 @@ export function DocPile() {
 const STEPS = ['Requirements', 'Design', 'Coding', 'Testing', 'Operations']
 
 export function Staircase() {
-  const x = (i: number) => 4 + i * 125
-  const y = (i: number) => 4 + i * 44
+  const x = (i: number) => 2 + i * 86
+  const y = (i: number) => 2 + i * 40
   return (
     <figure className="da da-st">
       <div className="da-stage">
-        <svg
-          className="da-svg"
-          viewBox="0 0 640 262"
-          role="img"
-          aria-label="The waterfall staircase: Requirements, Design, Coding, Testing and Operations, each step signed off before the next, with an arrow looping from Operations back to Requirements: other life cycles can also be used (IEC 62304, p. 38)."
-        >
-          <defs>
-            <marker id="da-arr" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-              <path d="M0 0 L10 5 L0 10 z" fill="#a8502a" />
-            </marker>
-          </defs>
-          {STEPS.map((s, i) => (
-            <g key={s} className="da-step" style={rng(`contain ${i * 9}%`, `contain ${i * 9 + 14}%`)}>
-              <rect x={x(i)} y={y(i)} width="108" height="36" rx="5" />
-              <text x={x(i) + 54} y={y(i) + 23} textAnchor="middle">
-                {s}
-              </text>
-            </g>
-          ))}
-          {[0, 1, 2, 3].map((i) => (
+        <div className="da-st-wrap">
+          <div className="da-st-photo">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/blog/documentation-is-the-risk/royce.jpg" alt="Winston Royce, photographed in 1990" width="360" height="360" />
+            <span>Winston Royce, 1990</span>
+          </div>
+          <svg
+            className="da-svg"
+            viewBox="0 0 430 246"
+            role="img"
+            aria-label="The waterfall staircase: Requirements, Design, Coding, Testing and Operations, each step signed off before the next, with an arrow looping from Operations back to Requirements."
+          >
+            <defs>
+              <marker id="da-arr" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                <path d="M0 0 L10 5 L0 10 z" fill="#a8502a" />
+              </marker>
+            </defs>
+            {STEPS.map((s, i) => (
+              <g key={s} className="da-step" style={rng(`contain ${i * 5}%`, `contain ${i * 5 + 10}%`)}>
+                <rect x={x(i)} y={y(i)} width="80" height="30" rx="5" />
+                <text x={x(i) + 40} y={y(i) + 20} textAnchor="middle">
+                  {s}
+                </text>
+              </g>
+            ))}
+            {[0, 1, 2, 3].map((i) => (
+              <path
+                key={i}
+                className="da-lnk"
+                pathLength={1}
+                d={`M${x(i) + 80} ${y(i) + 15} H${x(i) + 83} V${y(i + 1) + 15} H${x(i + 1)}`}
+                style={rng(`contain ${i * 5 + 3}%`, `contain ${i * 5 + 12}%`)}
+              />
+            ))}
             <path
-              key={i}
-              className="da-lnk"
+              className="da-lp"
               pathLength={1}
-              d={`M${x(i) + 108} ${y(i) + 18} H${x(i) + 116} V${y(i + 1) + 18} H${x(i + 1)}`}
-              style={rng(`contain ${i * 9 + 5}%`, `contain ${i * 9 + 16}%`)}
+              markerEnd="url(#da-arr)"
+              d={`M${x(4) + 40} ${y(4) + 30} V235 H${x(0) + 40} V${y(0) + 30}`}
+              style={rng('contain 32%', 'contain 46%')}
             />
-          ))}
-          <path
-            className="da-lp"
-            pathLength={1}
-            markerEnd="url(#da-arr)"
-            d={`M${x(4) + 54} ${y(4) + 36} V244 H${x(0) + 54} V${y(0) + 36}`}
-            style={rng('contain 55%', 'contain 80%')}
-          />
-          <text className="da-lplabel" x="320" y="236" textAnchor="middle" style={rng('contain 70%', 'contain 88%')}>
-            other life cycles can also be used (IEC 62304, p. 38)
-          </text>
-        </svg>
+          </svg>
+        </div>
       </div>
     </figure>
   )
@@ -133,12 +137,12 @@ export function Drift() {
         <div className="da-dr-wrap">
           <div className="da-dr-lab">the software</div>
           <div className="da-dr-line">
-            <span className="da-dr-bar da-dr-code" style={rng('entry 70%', 'contain 40%') as React.CSSProperties} />
+            <span className="da-dr-bar da-dr-code" style={rng('entry 55%', 'contain 22%') as React.CSSProperties} />
           </div>
           <div className="da-dr-lab">the documentation</div>
           <div className="da-dr-line">
-            <span className="da-dr-bar da-dr-docs" style={rng('entry 70%', 'contain 62%') as React.CSSProperties} />
-            <span className="da-dr-gap" style={rng('contain 55%', 'contain 72%') as React.CSSProperties}>
+            <span className="da-dr-bar da-dr-docs" style={rng('entry 55%', 'contain 40%') as React.CSSProperties} />
+            <span className="da-dr-gap" style={rng('contain 30%', 'contain 46%') as React.CSSProperties}>
               <span>what the documents no longer describe</span>
             </span>
           </div>
