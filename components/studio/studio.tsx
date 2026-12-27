@@ -199,6 +199,24 @@ const MDX_COMPONENTS = [
     snippet: 'kind="$1" step="$2" title="$3">\n\n$0\n\n</FlowScene>',
     props: ['kind', 'step', 'title'],
   },
+  {
+    name: 'DocPile',
+    detail: 'thirteen documents falling onto one line of code',
+    snippet: ' />',
+    props: [],
+  },
+  {
+    name: 'Staircase',
+    detail: 'Royce staircase with the loop back (SVG)',
+    snippet: ' />',
+    props: [],
+  },
+  {
+    name: 'Drift',
+    detail: 'software vs documentation drift bars',
+    snippet: ' />',
+    props: [],
+  },
 ]
 
 let completionsRegistered = false
