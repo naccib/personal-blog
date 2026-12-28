@@ -101,12 +101,22 @@ export async function listAll() {
   return (
     await db
       .prepare(
-        `SELECT p.slug, p.status, p.updated_at, r.title,
+        `SELECT p.slug, p.status, p.updated_at, p.created_at, r.title, r.summary, r.author,
                 (SELECT COUNT(*) FROM threads t WHERE t.post_id = p.id AND t.status IN ('open','addressed')) AS open_threads
          FROM posts p LEFT JOIN revisions r ON r.id = p.current_revision_id
+         WHERE p.status IN ('proposed', 'draft', 'published')
          ORDER BY p.updated_at DESC`,
       )
-      .all<{ slug: string; status: string; updated_at: string; title: string | null; open_threads: number }>()
+      .all<{
+        slug: string
+        status: string
+        updated_at: string
+        created_at: string
+        title: string | null
+        summary: string
+        author: string
+        open_threads: number
+      }>()
   ).results
 }
 
@@ -152,27 +162,52 @@ export async function listThreads(postId: string) {
   return threads
 }
 
-export async function createPost(input: { slug?: string; title?: string; content?: string; author: string; date?: string }) {
+export async function createPost(input: {
+  slug?: string
+  title?: string
+  summary?: string
+  content?: string
+  author: string
+  date?: string
+  message?: string
+  status?: 'draft' | 'proposed'
+}) {
   const db = await getDB()
   const ts = now()
   const title = (input.title || 'Untitled').trim()
+  const status = input.status || 'draft'
   let slug = slugify(input.slug || title) || `post-${uid().slice(0, 6)}`
   if (await getPost(slug)) slug = `${slug}-${uid().slice(0, 4)}`
   const postId = uid()
   const revId = uid()
   await db
-    .prepare(`INSERT INTO posts (id, slug, status, created_at, updated_at) VALUES (?, ?, 'draft', ?, ?)`)
-    .bind(postId, slug, ts, ts)
+    .prepare(`INSERT INTO posts (id, slug, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`)
+    .bind(postId, slug, status, ts, ts)
     .run()
   await db
     .prepare(
       `INSERT INTO revisions (id, post_id, title, summary, date, content, author, message, created_at)
-       VALUES (?, ?, ?, '', ?, ?, ?, 'initial', ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(revId, postId, title, input.date || ts.slice(0, 10), input.content || '', input.author, ts)
+    .bind(
+      revId,
+      postId,
+      title,
+      input.summary || '',
+      input.date || ts.slice(0, 10),
+      input.content || '',
+      input.author,
+      input.message || (status === 'proposed' ? 'AI draft proposal' : 'initial'),
+      ts,
+    )
     .run()
   await db.prepare(`UPDATE posts SET current_revision_id = ? WHERE id = ?`).bind(revId, postId).run()
   return { post: (await getPost(slug))!, revision_id: revId }
+}
+
+export async function setPostStatus(slug: string, status: 'draft' | 'proposed' | 'declined') {
+  const db = await getDB()
+  await db.prepare(`UPDATE posts SET status = ?, updated_at = ? WHERE slug = ?`).bind(status, now(), slug).run()
 }
 
 export async function createRevision(

@@ -535,3 +535,15 @@ a:hover{text-decoration-color:var(--accent);color:var(--accent)}
   .da-st-photo img{width:96px}
   .da-pile{height:340px}
 }
+
+/* AI drafts */
+.st-section-title{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:600;display:flex;gap:10px;align-items:center;margin:0 0 6px}
+.st-ai{margin-top:24px;border:1px solid var(--rule);border-radius:2px;padding:16px 16px 4px;background:#fffdf8}
+.st-list li.st-proposal{align-items:flex-start;gap:10px 16px}
+.st-proposal-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.st-proposal-summary{font-family:var(--serif);font-size:15px;color:var(--muted);font-style:italic}
+.st-proposal-actions{display:flex;gap:6px;align-items:center;flex-shrink:0}
+.st-proposal-actions button{font-size:13px;padding:4px 9px}
+.st-banner{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:9px 22px;background:#f8ece4;border-bottom:1px solid var(--accent);font-size:14px;color:var(--ink)}
+.st-banner b{font-weight:600}
+.st-banner .st-proposal-actions{margin-left:auto}

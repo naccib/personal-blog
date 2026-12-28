@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentType } from 'react'
 import Editor, { loader as monacoLoader, type OnMount } from '@monaco-editor/react'
+import { useRouter } from 'next/navigation'
 import rehypeHighlight from 'rehype-highlight'
 import remarkGfm from 'remark-gfm'
 import { rehypeImages } from '@/lib/rehype-images.mjs'
@@ -301,6 +302,7 @@ const EDITOR_OPTIONS: NonNullable<React.ComponentProps<typeof Editor>['options']
 }
 
 export function Studio({ slug, initial }: { slug: string; initial: Data }) {
+  const router = useRouter()
   const [data, setData] = useState(initial)
   const [revId, setRevId] = useState(initial.revision?.id || '')
   const [title, setTitle] = useState(initial.revision?.title || '')
@@ -668,6 +670,27 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
     editor.focus()
   }
 
+  async function decide(decision: 'accept' | 'decline') {
+    setBusy(decision)
+    try {
+      await api(`/api/posts/${slug}/decision`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ decision }),
+      })
+      if (decision === 'decline') {
+        router.push('/studio')
+        return
+      }
+      setData((d) => ({ ...d, post: { ...d.post, status: 'draft' } }))
+      setNotice('Accepted — now a draft')
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'Decision failed')
+    } finally {
+      setBusy('')
+    }
+  }
+
   async function loadRevContent(id: string): Promise<string> {
     if (revContent[id] !== undefined) return revContent[id]
     const d = await api<{ content: string }>(`/api/revisions/${id}`)
@@ -771,13 +794,29 @@ export function Studio({ slug, initial }: { slug: string; initial: Data }) {
 
   return (
     <div className="st-app st">
+      {data.post.status === 'proposed' ? (
+        <div className="st-banner">
+          <span>
+            <b>AI draft.</b> Written by an agent, not yet in your drafts. Accept to turn it into a normal draft you can
+            edit and publish; decline to remove it from the queue.
+          </span>
+          <span className="st-proposal-actions">
+            <button className="primary" onClick={() => decide('accept')} disabled={busy !== ''}>
+              {busy === 'accept' ? 'Accepting…' : 'Accept'}
+            </button>
+            <button onClick={() => decide('decline')} disabled={busy !== ''}>
+              {busy === 'decline' ? 'Declining…' : 'Decline'}
+            </button>
+          </span>
+        </div>
+      ) : null}
       <div className="st-top">
         <div className="st-where">
           <a href="/studio" className="st-crumb">
             ← Studio
           </a>
           <span className="st-slug">
-            /blog/{slug} · {publishedId ? 'published' : 'draft'}
+            /blog/{slug} · {publishedId ? 'published' : data.post.status === 'proposed' ? 'AI draft' : 'draft'}
           </span>
         </div>
         <div className="st-actions">

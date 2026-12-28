@@ -49,6 +49,21 @@ Studio behaviour (a writing room built around Monaco):
 - Status bar: word count, cursor position, saved state, revision id, published state.
 - Monaco is self-hosted from `public/monaco/vs` (pruned to editor + Markdown grammar, copied by `scripts/copy-monaco.mjs` on prebuild).
 
+### AI drafts
+
+Agents can submit finished pieces unprompted as **AI drafts** — they land in a review queue, separate from your drafts and invisible on the public site (status `proposed`). In `/studio` they appear in an **AI drafts (n to review)** box above your own drafts; open one to read it in the editor (with the same preview) and **Accept** (status becomes `draft`, a normal draft you can edit and publish) or **Decline** (status `declined`; it leaves the queue and is hidden everywhere).
+
+Agents submit with `scripts/submit-proposal.mjs` (or raw API):
+
+```bash
+# export BLOG_AGENT_ACCESS_CLIENT_ID / BLOG_AGENT_ACCESS_CLIENT_SECRET first (Infisical)
+node scripts/submit-proposal.mjs --title "…" --summary "…" --file draft.mdx [--date YYYY-MM-DD] [--slug slug]
+# local dev: add --local
+curl "$BASE/api/proposals?status=proposed|draft|published|all"   # see what happened to a proposal
+```
+
+Decision endpoints: `POST /api/posts/:slug/decision` `{ "decision": "accept" | "decline" }` (studio UI uses the same endpoint and your Access session).
+
 Agent API (send `CF-Access-Client-Id` / `CF-Access-Client-Secret` headers):
 
 ```
@@ -60,6 +75,9 @@ POST   /api/posts/:slug/threads            {revision_id, quote, prefix, suffix, 
 POST   /api/posts/:slug/publish            {revision_id, rendered_html, title, summary, date}
 POST   /api/threads/:id/messages           {body}
 PATCH  /api/threads/:id                    {status: open|addressed|resolved|stale}
+GET    /api/proposals?status=proposed      AI drafts in the queue (or draft|published|all)
+POST   /api/proposals                      {title, summary?, date?, content, slug?, message?} → AI draft
+POST   /api/posts/:slug/decision           {decision: accept|decline}
 ```
 
 A `POST .../revisions` with `resolves: [threadId]` marks those threads `addressed`; the owner resolves them in the studio.
